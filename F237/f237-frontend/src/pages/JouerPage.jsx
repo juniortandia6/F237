@@ -2,12 +2,13 @@
 // Fantasy / paris, dans le style des autres pages :
 // - non connecté : bande sombre avec présentation + boutons
 // - connecté : bande sombre (salut + stats) puis zone claire (paris + colonne amis / conversion)
+// - paris : une journée = un bloc ; ses matchs défilent à l'horizontale (carrousel, comme l'accueil)
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../i18n';
-import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, Smartphone, ArrowRight, CalendarDays, Clock, Info } from 'lucide-react';
+import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, Smartphone, ArrowRight, CalendarDays, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { matchService } from '../services/matchService';
 import { COMPETITIONS, SAISONS_DB, ANNEE_ACTUELLE } from '../data/saisons';
@@ -91,9 +92,6 @@ function Logo({ equipe, taille = 28 }) {
       }}>{equipe?.nom?.substring(0, 2).toUpperCase()}</span>;
 }
 
-// Heure | Équipes | Cotes 1 X 2
-const GRILLE_PARI = '64px minmax(0,1fr) 300px';
-
 // Cotes de démonstration (à remplacer par les vraies cotes du backend)
 // detail = clé de traduction jouer.cotes.<type>
 const COTES = [
@@ -102,11 +100,20 @@ const COTES = [
   { label: '2', cote: 2.80, type: 'ext' },
 ];
 
-// ── Une ligne de pari (match + cotes, mise dépliée quand une cote est choisie) ──
-function LignePari({ p, selection, onSelection, mise, onMise, solde, premiere }) {
+const LARGEUR_CARTE = 272;   // carte d'un match dans le carrousel
+const ECART_CARTES = 14;
+
+// Flèches du carrousel (cachées sur téléphone par .fleche-carrousel : on y fait défiler au doigt)
+const FLECHE = (cote) => ({
+  position: 'absolute', top: '50%', [cote]: '6px', transform: 'translateY(-50%)',
+  width: '38px', height: '38px', borderRadius: '50%', backgroundColor: '#fff', border: `1px solid ${CLAIR.bord}`,
+  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+  boxShadow: '0 4px 14px rgba(20,40,30,0.18)', zIndex: 2,
+});
+
+// ── Carte d'un match : heure, équipes, cotes 1 / X / 2, puis mise quand une cote est choisie ──
+function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
   const { t } = useTranslation();
-  // Téléphone : date + équipes sur une ligne, les 3 cotes en dessous sur toute la largeur
-  const mobile = useEcranMobile();
   const miseMax = Math.max(MISE_MIN, Math.min(solde, MISE_MAX));
   const miseActuelle = Math.min(mise ?? MISE_DEFAUT, miseMax);
   const coteChoisie = COTES.find(c => c.type === selection);
@@ -115,90 +122,119 @@ function LignePari({ p, selection, onSelection, mise, onMise, solde, premiere })
   const nomChoix = selection === 'dom' ? p.equipeDomicile?.nom : selection === 'ext' ? p.equipeExterieur?.nom : t('jouer.matchNul');
 
   return (
-    <div style={{ borderTop: premiere ? 'none' : `1px solid ${CLAIR.bord}`, backgroundColor: selection ? '#f6faf7' : CLAIR.carte, transition: 'background-color 0.2s ease' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: mobile ? '52px minmax(0,1fr)' : GRILLE_PARI, alignItems: 'center', gap: mobile ? '10px 12px' : '16px', padding: mobile ? '12px 14px' : '14px 20px' }}>
-        {/* Date / heure */}
-        <Link to={`/matchs/${p.id}`} style={{ textDecoration: 'none', textAlign: 'center' }} title={t('jouer.voirMatch')}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: CLAIR.doux, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            {new Date(p.dateMatch).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })}
-          </div>
-          <div style={{ fontFamily: CHIFFRES, fontSize: '20px', fontWeight: 800, color: CLAIR.texte, lineHeight: 1.1 }}>{heure(p.dateMatch)}</div>
-        </Link>
-
-        {/* Équipes */}
-        <Link to={`/matchs/${p.id}`} style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
-          {[p.equipeDomicile, p.equipeExterieur].map((e, i) => (
-            <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-              <Logo equipe={e} />
-              <span style={{ fontSize: '15px', fontWeight: 700, color: CLAIR.texte, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e?.nom}</span>
+    <article style={{
+      flex: `0 0 ${LARGEUR_CARTE}px`, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column',
+      borderRadius: '14px', border: `1.5px solid ${selection ? theme.green : CLAIR.bord}`,
+      backgroundColor: selection ? '#f6faf7' : CLAIR.carte, overflow: 'hidden',
+      boxShadow: selection ? '0 8px 20px rgba(31,157,85,0.14)' : '0 1px 2px rgba(20,40,30,0.05)',
+      transition: 'border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease',
+    }}>
+      {/* Affiche : logo – heure – logo, comme les cartes « Prochains matchs » de l'accueil */}
+      <Link to={`/matchs/${p.id}`} title={t('jouer.voirMatch')} style={{ textDecoration: 'none', color: CLAIR.texte, padding: '14px 14px 10px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: '8px' }}>
+          <span style={{ display: 'flex', justifyContent: 'center' }}><Logo equipe={p.equipeDomicile} taille={42} /></span>
+          <span style={{ textAlign: 'center' }}>
+            <span style={{ display: 'block', fontFamily: CHIFFRES, fontSize: '24px', fontWeight: 800, lineHeight: 1 }}>{heure(p.dateMatch)}</span>
+            <span style={{ display: 'block', marginTop: '3px', fontSize: '11px', fontWeight: 700, color: CLAIR.doux, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+              {new Date(p.dateMatch).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}
             </span>
-          ))}
-        </Link>
-
-        {/* Cotes 1 / X / 2 */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', gridColumn: mobile ? '1 / -1' : 'auto' }}>
-          {COTES.map(c => {
-            const actif = selection === c.type;
-            return (
-              <button key={c.type} onClick={() => onSelection(c.type)}
-                className="transition-all hover:-translate-y-px"
-                title={t(`jouer.cotes.${c.type}`)}
-                style={{
-                  padding: '9px 6px', borderRadius: '10px', cursor: 'pointer', textAlign: 'center',
-                  border: `1.5px solid ${actif ? theme.green : CLAIR.bord}`,
-                  backgroundColor: actif ? theme.green : CLAIR.tuile,
-                  color: actif ? '#fff' : CLAIR.texte,
-                  boxShadow: actif ? '0 6px 14px rgba(31,157,85,0.28)' : 'none',
-                }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, opacity: actif ? 0.85 : 0.55 }}>{c.label}</div>
-                <div style={{ fontFamily: CHIFFRES, fontSize: '21px', fontWeight: 800, lineHeight: 1.05 }}>{c.cote.toFixed(2)}</div>
-              </button>
-            );
-          })}
+          </span>
+          <span style={{ display: 'flex', justifyContent: 'center' }}><Logo equipe={p.equipeExterieur} taille={42} /></span>
         </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
+          {[p.equipeDomicile, p.equipeExterieur].map((e, i) => (
+            <span key={i} title={e?.nom} style={{
+              fontSize: '14px', fontWeight: 800, lineHeight: 1.25, textAlign: 'center',
+              display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '35px',
+            }}>{e?.nom}</span>
+          ))}
+        </div>
+      </Link>
+
+      {/* Cotes 1 / X / 2 */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', padding: '0 12px 12px' }}>
+        {COTES.map(c => {
+          const actif = selection === c.type;
+          return (
+            <button key={c.type} onClick={() => onSelection(c.type)} aria-pressed={actif}
+              className="transition-all hover:-translate-y-px"
+              title={t(`jouer.cotes.${c.type}`)}
+              style={{
+                padding: '8px 4px', borderRadius: '10px', cursor: 'pointer', textAlign: 'center',
+                border: `1.5px solid ${actif ? theme.green : CLAIR.bord}`,
+                backgroundColor: actif ? theme.green : CLAIR.tuile,
+                color: actif ? '#fff' : CLAIR.texte,
+                boxShadow: actif ? '0 6px 14px rgba(31,157,85,0.28)' : 'none',
+              }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, opacity: actif ? 0.85 : 0.55 }}>{c.label}</div>
+              <div style={{ fontFamily: CHIFFRES, fontSize: '20px', fontWeight: 800, lineHeight: 1.05 }}>{c.cote.toFixed(2)}</div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Mise + validation (seulement quand une cote est choisie) */}
       {selection && (
-        <div style={{ padding: mobile ? '0 14px 14px' : '0 20px 16px' }}>
+        <div style={{ padding: '12px', borderTop: `1px solid ${CLAIR.bord}`, backgroundColor: '#fff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {pasAssez ? (
             <p style={{ fontSize: '13px', color: theme.red, fontWeight: 600 }}>{t('jouer.soldeInsuffisant', { n: MISE_MIN })}</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0,1fr)' : 'minmax(0,1fr) auto', alignItems: 'center', gap: mobile ? '12px' : '16px', padding: '12px 14px', borderRadius: '12px', backgroundColor: '#fff', border: `1px solid ${CLAIR.bord}` }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: CLAIR.doux, letterSpacing: '0.6px' }}>{t('jouer.miseMaj')}</span>
                 <input type="range" min={MISE_MIN} max={miseMax} step={10} value={miseActuelle}
                   onChange={e => onMise(Number(e.target.value))}
-                  style={{ flex: 1, accentColor: theme.green }} aria-label={t('jouer.montantMise')} />
-                <span style={{ minWidth: '64px', textAlign: 'right', fontFamily: CHIFFRES, fontSize: '20px', fontWeight: 800, color: CLAIR.texte }}>
-                  {miseActuelle} <span style={{ fontSize: '13px', color: CLAIR.doux }}>{t('commun.pts')}</span>
+                  style={{ flex: 1, minWidth: 0, accentColor: theme.green }} aria-label={t('jouer.montantMise')} />
+                <span style={{ minWidth: '52px', textAlign: 'right', fontFamily: CHIFFRES, fontSize: '19px', fontWeight: 800, color: CLAIR.texte }}>
+                  {miseActuelle} <span style={{ fontSize: '12px', color: CLAIR.doux }}>{t('commun.pts')}</span>
                 </span>
               </div>
               <button className="transition-all hover:brightness-110"
                 style={{
-                  padding: '11px 18px', borderRadius: '999px', border: 'none', cursor: 'pointer',
-                  backgroundColor: theme.green, color: '#fff', fontSize: '14px', fontWeight: 800,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', whiteSpace: mobile ? 'normal' : 'nowrap', flexWrap: 'wrap',
+                  padding: '10px 12px', borderRadius: '12px', border: 'none', cursor: 'pointer',
+                  backgroundColor: theme.green, color: '#fff', fontSize: '13px', fontWeight: 800, lineHeight: 1.3,
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px',
                   boxShadow: '0 8px 18px rgba(31,157,85,0.3)',
                 }}>
-                {t('jouer.parier', { n: miseActuelle, choix: nomChoix })}
-                <span style={{ padding: '3px 9px', borderRadius: '999px', backgroundColor: 'rgba(255,255,255,0.2)', fontSize: '12px' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', textAlign: 'center' }}>
+                  {t('jouer.parier', { n: miseActuelle, choix: nomChoix })} <ArrowRight size={15} style={{ flexShrink: 0 }} />
+                </span>
+                <span style={{ padding: '2px 9px', borderRadius: '999px', backgroundColor: 'rgba(255,255,255,0.2)', fontSize: '12px' }}>
                   {t('jouer.gainPotentiel', { n: gain })}
                 </span>
-                <ArrowRight size={16} />
               </button>
-            </div>
+            </>
           )}
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
-// ── Une journée d'une compétition ───────────────────────────────────────
+// ── Une journée d'une compétition : en-tête vert puis matchs en carrousel horizontal ──
 function BlocJournee({ competition, journee, rang, enfants }) {
   const { t } = useTranslation();
   const mobile = useEcranMobile();
+  const rangeeRef = useRef(null);
+  const [gauche, setGauche] = useState(false);
+  const [droite, setDroite] = useState(false);
+
+  // Flèches visibles seulement s'il reste des cartes de ce côté
+  const maj = useCallback(() => {
+    const el = rangeeRef.current;
+    if (!el) return;
+    setGauche(el.scrollLeft > 8);
+    setDroite(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
+
+  useEffect(() => {
+    maj();
+    window.addEventListener('resize', maj);
+    return () => window.removeEventListener('resize', maj);
+  }, [maj, journee.matchs.length]);
+
+  const defiler = (dir) => rangeeRef.current?.scrollBy({ left: dir * (LARGEUR_CARTE + ECART_CARTES) * 2, behavior: 'smooth' });
+
   const titre = journee.numero != null
     ? t('matchs.journee', { n: journee.numero })
     : rang === 0 ? t('jouer.prochaineJournee') : t('jouer.journeeSuivante');
@@ -221,15 +257,28 @@ function BlocJournee({ competition, journee, rang, enfants }) {
           </span>
         </span>
       </div>
-      {/* En-tête des colonnes (inutile sur téléphone : chaque cote porte son libellé 1 / X / 2) */}
-      {!mobile && <div style={{ display: 'grid', gridTemplateColumns: GRILLE_PARI, gap: '16px', padding: '8px 20px', borderBottom: `1px solid ${CLAIR.bord}`, backgroundColor: '#fafbfa', fontSize: '11px', fontWeight: 800, color: CLAIR.doux, letterSpacing: '0.6px', textTransform: 'uppercase' }}>
-        <span style={{ textAlign: 'center' }}><Clock size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /></span>
-        <span>{t('jouer.match')}</span>
-        <span style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', textAlign: 'center' }}>
-          {COTES.map(c => <span key={c.type}>{t(`jouer.cotes.${c.type}`)}</span>)}
-        </span>
-      </div>}
-      {enfants}
+
+      {/* Carrousel horizontal des matchs */}
+      <div style={{ position: 'relative', backgroundColor: '#f7f9f8' }}>
+        <div ref={rangeeRef} onScroll={maj}
+          style={{
+            display: 'flex', alignItems: 'flex-start', gap: `${ECART_CARTES}px`,
+            overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x mandatory',
+            padding: mobile ? '14px' : '16px 18px', scrollPaddingLeft: mobile ? '14px' : '18px',
+          }}>
+          {enfants}
+        </div>
+        {gauche && (
+          <button onClick={() => defiler(-1)} aria-label={t('commun.precedent')} className="fleche-carrousel" style={FLECHE('left')}>
+            <ChevronLeft size={20} color="#222" />
+          </button>
+        )}
+        {droite && (
+          <button onClick={() => defiler(1)} aria-label={t('commun.suivant')} className="fleche-carrousel" style={FLECHE('right')}>
+            <ChevronRight size={20} color="#222" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -455,8 +504,8 @@ const JouerPage = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   {blocs.map(({ comp, journee, rang }) => (
                     <BlocJournee key={`${comp.cle}-${rang}`} competition={comp.label} journee={journee} rang={rang}
-                      enfants={journee.matchs.map((p, i) => (
-                        <LignePari key={p.id} p={p} solde={solde} premiere={i === 0}
+                      enfants={journee.matchs.map(p => (
+                        <CartePari key={p.id} p={p} solde={solde}
                           selection={selectionnes[p.id]}
                           onSelection={type => selectionnerCote(p.id, type)}
                           mise={mises[p.id]}
