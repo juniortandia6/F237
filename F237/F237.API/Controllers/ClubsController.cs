@@ -78,12 +78,13 @@ namespace F237.API.Controllers
             var buts = await _context.ButsMatch
                 .AsNoTracking()
                 .Where(b => b.JoueurId == joueurId && !b.EstButCSC)
-                .OrderByDescending(b => b.Match.DateMatch).ThenByDescending(b => b.Minute)
+                .OrderByDescending(b => b.Match.DateMatch).ThenByDescending(b => b.Minute).ThenByDescending(b => b.MinuteAdditionnelle ?? 0)
                 .Select(b => new
                 {
                     b.Id,
                     b.MatchId,
                     b.Minute,
+                    b.MinuteAdditionnelle,
                     b.EstPenalty,
                     b.NomEquipe,
                     b.Match.DateMatch,

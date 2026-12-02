@@ -175,6 +175,8 @@ namespace F237.BLL.Services.Implementations
                             evt.GetProperty("team").GetProperty("name").GetString()),
                     ApiJoueurId = EntierOuNull(joueur.GetProperty("id")) ?? 0,
                     Minute = EntierOuNull(evt.GetProperty("time").GetProperty("elapsed")) ?? 0,
+                    // Temps additionnel fourni par l'API (90+7 : elapsed 90, extra 7)
+                    MinuteAdditionnelle = TempsAdditionnel(evt.GetProperty("time")),
                     EstButCSC = detail == "Own Goal",
                     EstPenalty = detail == "Penalty"
                 });
@@ -182,6 +184,10 @@ namespace F237.BLL.Services.Implementations
             }
             return ajoutes;
         }
+
+        // "time": { "elapsed": 90, "extra": 7 } -> 7 ; null s'il n'y a pas de temps additionnel
+        private static int? TempsAdditionnel(JsonElement time) =>
+            time.TryGetProperty("extra", out var extra) && EntierOuNull(extra) is int n && n > 0 ? n : null;
 
         // Compte les vrais buts d'un tableau "events" : (total, avec un buteur connu)
         private static (int total, int connus) CompterButs(JsonElement events, int? scoreDomicile, int? scoreExterieur)

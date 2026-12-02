@@ -11,6 +11,7 @@
         public int Minute { get; set; }
         public bool EstButCSC { get; set; } = false;
         public bool EstPenalty { get; set; } = false;
+        public int? MinuteAdditionnelle { get; set; }  
         // Navigation
         public Match Match { get; set; } = null!;
         public Joueur? Joueur { get; set; }

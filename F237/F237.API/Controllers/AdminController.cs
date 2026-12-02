@@ -181,6 +181,8 @@ namespace F237.API.Controllers
             if (!Enum.IsDefined(typeof(TypeEvenementEnum), s.Type)) return "Type d'événement inconnu.";
             if ((s.NomJoueur?.Trim().Length ?? 0) > 200) return "Le nom du joueur dépasse 200 caractères.";
             if (s.Minute is < 0 or > 130) return "La minute doit être entre 1 et 130 (ou 0 si elle est inconnue).";
+            if (s.MinuteAdditionnelle is < 0 or > 30) return "Le temps additionnel doit être entre 1 et 30 minutes (vide s'il n'y en a pas).";
+            if (s.MinuteAdditionnelle > 0 && s.Minute == 0) return "Indique la minute (ex. 90) avant le temps additionnel.";
             var nomEquipe = s.NomEquipe ?? string.Empty;
             if (nomEquipe != match.EquipeDomicile?.Nom && nomEquipe != match.EquipeExterieur?.Nom)
                 return "L'équipe doit être l'une des deux équipes du match.";
@@ -194,6 +196,7 @@ namespace F237.API.Controllers
             ev.NomJoueur = string.IsNullOrEmpty(nom) ? BUTEUR_INCONNU : nom;
             ev.NomEquipe = s.NomEquipe!;
             ev.Minute = s.Minute;
+            ev.MinuteAdditionnelle = s.Minute > 0 && s.MinuteAdditionnelle > 0 ? s.MinuteAdditionnelle : null;
         }
 
         private static object VersDtoEvenement(EvenementMatch e) => new
@@ -202,6 +205,7 @@ namespace F237.API.Controllers
             e.MatchId,
             Type = (int)e.Type,
             e.Minute,
+            e.MinuteAdditionnelle,
             e.JoueurId,
             e.NomJoueur,
             e.NomEquipe,
@@ -866,6 +870,8 @@ namespace F237.API.Controllers
             if (nom.Length > 200) return "Le nom du buteur dépasse 200 caractères.";
             // 0 = minute inconnue (le but compte, sans minute affichée sur le site)
             if (s.Minute is < 0 or > 130) return "La minute doit être entre 1 et 130 (ou 0 si elle est inconnue).";
+            if (s.MinuteAdditionnelle is < 0 or > 30) return "Le temps additionnel doit être entre 1 et 30 minutes (vide s'il n'y en a pas).";
+            if (s.MinuteAdditionnelle > 0 && s.Minute == 0) return "Indique la minute (ex. 90) avant le temps additionnel.";
             var nomEquipe = s.NomEquipe ?? string.Empty;
             if (nomEquipe != match.EquipeDomicile?.Nom && nomEquipe != match.EquipeExterieur?.Nom)
                 return "L'équipe doit être l'une des deux équipes du match.";
@@ -878,6 +884,7 @@ namespace F237.API.Controllers
             but.NomJoueur = string.IsNullOrEmpty(nom) ? BUTEUR_INCONNU : nom;
             but.NomEquipe = s.NomEquipe!;
             but.Minute = s.Minute;
+            but.MinuteAdditionnelle = s.Minute > 0 && s.MinuteAdditionnelle > 0 ? s.MinuteAdditionnelle : null;
             but.EstPenalty = s.EstPenalty && !s.EstButCSC; // un CSC n'est jamais un penalty
             but.EstButCSC = s.EstButCSC;
         }
@@ -887,6 +894,7 @@ namespace F237.API.Controllers
             b.Id,
             b.MatchId,
             b.Minute,
+            b.MinuteAdditionnelle,
             b.JoueurId,
             b.NomJoueur,
             b.NomEquipe,
@@ -930,6 +938,7 @@ namespace F237.API.Controllers
         public string? NomJoueur { get; set; }
         public string? NomEquipe { get; set; }
         public int Minute { get; set; }
+        public int? MinuteAdditionnelle { get; set; }   // temps additionnel : 90+7 -> Minute 90, MinuteAdditionnelle 7
         public bool EstPenalty { get; set; }
         public bool EstButCSC { get; set; }
     }
@@ -986,6 +995,7 @@ namespace F237.API.Controllers
         public string? NomJoueur { get; set; }      // vide = inconnu
         public string? NomEquipe { get; set; }      // équipe du joueur
         public int Minute { get; set; }             // 0 = minute inconnue
+        public int? MinuteAdditionnelle { get; set; } // temps additionnel (ex. 3 pour 90+3), vide sinon
     }
 
     public class SaisieNomEquipeDto

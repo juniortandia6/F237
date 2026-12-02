@@ -207,6 +207,7 @@ namespace F237.API.Services
                             NomEquipe = RattachementButeurs.NomEquipeCreditee(match, b.ApiEquipeId, b.NomEquipe),
                             ApiJoueurId = b.ApiJoueurId,
                             Minute = b.Minute,
+                            MinuteAdditionnelle = b.MinuteAdditionnelle is > 0 ? b.MinuteAdditionnelle : null,
                             EstButCSC = b.EstButCSC,
                             EstPenalty = b.EstPenalty,
                         }, ct);

@@ -32,6 +32,7 @@
     {
         public int Id { get; set; }                      // sert à l'admin (modifier / supprimer un but)
         public int Minute { get; set; }
+        public int? MinuteAdditionnelle { get; set; }    // temps additionnel : 90+7 -> Minute 90, MinuteAdditionnelle 7
         public int? JoueurId { get; set; }               // joueur de l'effectif (null = buteur pas encore relié)
         public string NomJoueur { get; set; } = string.Empty;
         public string NomEquipe { get; set; } = string.Empty;

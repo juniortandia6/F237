@@ -51,12 +51,13 @@ namespace F237.API.Controllers
             {
                 Id = b.Id,
                 Minute = b.Minute,
+                MinuteAdditionnelle = b.MinuteAdditionnelle,
                 JoueurId = b.JoueurId,
                 NomJoueur = b.NomJoueur,
                 NomEquipe = b.NomEquipe,
                 EstButCSC = b.EstButCSC,
                 EstPenalty = b.EstPenalty
-            }).OrderBy(b => b.Minute).ToList()
+            }).OrderBy(b => b.Minute).ThenBy(b => b.MinuteAdditionnelle ?? 0).ToList()
         };
 
         [HttpGet]
@@ -137,8 +138,8 @@ namespace F237.API.Controllers
         {
             var liste = await context.EvenementsMatch.AsNoTracking()
                 .Where(e => e.MatchId == id)
-                .OrderBy(e => e.Minute)
-                .Select(e => new { e.Id, Type = (int)e.Type, e.Minute, e.JoueurId, e.NomJoueur, e.NomEquipe })
+                .OrderBy(e => e.Minute).ThenBy(e => e.MinuteAdditionnelle ?? 0)
+                .Select(e => new { e.Id, Type = (int)e.Type, e.Minute, e.MinuteAdditionnelle, e.JoueurId, e.NomJoueur, e.NomEquipe })
                 .ToListAsync();
             return Ok(liste);
         }
