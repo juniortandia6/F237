@@ -141,7 +141,7 @@ function ListeButs({ matchs }) {
               <span style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 {m.buts.map(b => (
                   <span key={b.id} style={{ fontSize: '12px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#e8f3ec', color: CLAIR.vert, whiteSpace: 'nowrap' }}>
-                    ⚽ {b.minute > 0 ? `${b.minute}'` : t('joueur.minuteInconnue')}{b.estPenalty ? ` (${t('matchDetail.pen')})` : ''}
+                    ⚽ {b.minute > 0 ? `${b.minute}${b.minuteAdditionnelle ? `+${b.minuteAdditionnelle}` : ''}'` : t('joueur.minuteInconnue')}{b.estPenalty ? ` (${t('matchDetail.pen')})` : ''}
                   </span>
                 ))}
               </span>
@@ -195,7 +195,7 @@ function ListeButs({ matchs }) {
                 fontSize: '12px', fontWeight: 800, padding: '3px 9px', borderRadius: '999px', whiteSpace: 'nowrap',
                 backgroundColor: '#e8f3ec', color: CLAIR.vert,
               }}>
-                ⚽ {b.minute > 0 ? `${b.minute}'` : t('joueur.minuteInconnue')}{b.estPenalty ? ` (${t('matchDetail.pen')})` : ''}
+                ⚽ {b.minute > 0 ? `${b.minute}${b.minuteAdditionnelle ? `+${b.minuteAdditionnelle}` : ''}'` : t('joueur.minuteInconnue')}{b.estPenalty ? ` (${t('matchDetail.pen')})` : ''}
               </span>
             ))}
           </span>
@@ -282,7 +282,7 @@ export default function JoueurPage() {
       }
       m.buts.push(b);
     }
-    for (const m of parMatch.values()) m.buts.sort((a, b) => a.minute - b.minute);
+    for (const m of parMatch.values()) m.buts.sort((a, b) => a.minute - b.minute || (a.minuteAdditionnelle ?? 0) - (b.minuteAdditionnelle ?? 0));
     return [...parMatch.values()];
   }, [buts]);
 

@@ -18,4 +18,4 @@ export function problemesMatch(m) {
 
 /** Buts saisis pour une équipe (équipe créditée), triés par minute */
 export const butsDe = (m, nomEquipe) =>
-  (m?.buts ?? []).filter(b => b.nomEquipe === nomEquipe).sort((a, b) => a.minute - b.minute);
+  (m?.buts ?? []).filter(b => b.nomEquipe === nomEquipe).sort((a, b) => a.minute - b.minute || (a.minuteAdditionnelle ?? 0) - (b.minuteAdditionnelle ?? 0));

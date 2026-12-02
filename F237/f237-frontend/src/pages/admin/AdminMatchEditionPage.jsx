@@ -41,26 +41,51 @@ const afficherCameroun = (iso) => dateApi(iso)?.toLocaleString('fr-FR', {
   timeZone: FUSEAU_CAMEROUN, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
 }) ?? '–';
 
+// Minute affichée : 90+7' (temps additionnel), 17', ou – si inconnue
+const texteMinute = (x) => (x.minute > 0 ? `${x.minute}${x.minuteAdditionnelle ? `+${x.minuteAdditionnelle}` : ''}'` : '–');
+// Ordre chronologique : minute, puis temps additionnel ; minutes inconnues à la fin
+const ordreChrono = (a, b) => (a.minute || 999) - (b.minute || 999) || (a.minuteAdditionnelle ?? 0) - (b.minuteAdditionnelle ?? 0);
+
+/** Champ « + temps additionnel » à côté de la minute (90 + 7). Vide = pas de temps additionnel. */
+function ChampAdditionnel({ valeur, onChange, desactive, taille = '64px' }) {
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', width: taille, flexShrink: 0 }}>
+      <span aria-hidden="true" style={{ fontWeight: 800, color: desactive ? CLAIR.bord : CLAIR.doux }}>+</span>
+      <input type="number" min={1} max={30} disabled={desactive} value={desactive ? '' : valeur} onChange={e => onChange(e.target.value)}
+        placeholder="add." aria-label="Temps additionnel (minutes)" title="Temps additionnel : 7 pour 90+7"
+        style={{ ...CHAMP, width: '100%', minWidth: 0, padding: '8px 6px', backgroundColor: desactive ? CLAIR.tuile : '#fff' }} />
+    </span>
+  );
+}
+
 // ── Formulaire d'un but ─────────────────────────────────────────────────
 function FormulaireBut({ initial, nomEquipe, suggestions, suggestionsCsc, onValider, onAnnuler, envoi }) {
   const [nom, setNom] = useState(initial?.nomJoueur && !estInconnu(initial.nomJoueur) ? initial.nomJoueur : '');
   // Minute 0 = minute inconnue (le but compte, sans minute affichée)
   const [inconnue, setInconnue] = useState(initial != null && !(initial.minute > 0));
   const [minute, setMinute] = useState(initial?.minute > 0 ? initial.minute : '');
+  const [additionnel, setAdditionnel] = useState(initial?.minuteAdditionnelle > 0 ? initial.minuteAdditionnelle : '');
   const [penalty, setPenalty] = useState(initial?.estPenalty ?? false);
   const [csc, setCsc] = useState(initial?.estButCSC ?? false);
   const idListe = `buteurs-${nomEquipe.replace(/\W/g, '')}-${csc ? 'csc' : 'eq'}`;
 
   const valider = (e) => {
     e.preventDefault();
-    onValider({ nomJoueur: nom.trim(), nomEquipe, minute: inconnue ? 0 : Number(minute), estPenalty: penalty && !csc, estButCSC: csc });
+    const add = Number(additionnel);
+    onValider({
+      nomJoueur: nom.trim(), nomEquipe,
+      minute: inconnue ? 0 : Number(minute),
+      minuteAdditionnelle: !inconnue && add > 0 ? add : null,
+      estPenalty: penalty && !csc, estButCSC: csc,
+    });
   };
 
   return (
     <form onSubmit={valider} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', borderRadius: '10px', backgroundColor: CLAIR.tuile }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '70px minmax(0, 1fr)', gap: '8px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '70px 64px minmax(0, 1fr)', gap: '8px', alignItems: 'center' }}>
         <input type="number" min={1} max={130} required={!inconnue} disabled={inconnue} value={inconnue ? '' : minute} onChange={e => setMinute(e.target.value)}
           placeholder={inconnue ? '–' : 'Min.'} aria-label="Minute" style={{ ...CHAMP, backgroundColor: inconnue ? CLAIR.tuile : '#fff' }} />
+        <ChampAdditionnel valeur={additionnel} onChange={setAdditionnel} desactive={inconnue} />
         <input value={nom} onChange={e => setNom(e.target.value)} list={idListe} aria-label="Buteur"
           placeholder={csc ? 'Joueur adverse (vide = inconnu)' : 'Buteur (vide = inconnu)'} style={CHAMP} autoFocus />
         <datalist id={idListe}>
@@ -83,6 +108,9 @@ function FormulaireBut({ initial, nomEquipe, suggestions, suggestionsCsc, onVali
       </div>
       {csc && <span style={{ fontSize: '12px', color: CLAIR.doux }}>Le but est compté pour {nomEquipe}. Il n'apparaît pas au classement des buteurs.</span>}
       {inconnue && <span style={{ fontSize: '12px', color: CLAIR.doux }}>Le but compte au classement des buteurs ; sur le site, il s'affiche sans minute.</span>}
+      {!inconnue && (Number(minute) === 45 || Number(minute) === 90) && !additionnel && (
+        <span style={{ fontSize: '12px', color: CLAIR.doux }}>But dans le temps additionnel ? Pour 90+7', mets 90 puis 7 dans « + add. ».</span>
+      )}
       {nom.trim() === '' && <span style={{ fontSize: '12px', color: CLAIR.doux }}>Sans nom, le but est enregistré « buteur inconnu » : il compte dans le score mais pas au classement des buteurs. Tu pourras le compléter plus tard.</span>}
     </form>
   );
@@ -120,7 +148,7 @@ function ColonneButs({ m, equipe, suggestions, suggestionsCsc, action }) {
           onValider={(saisie) => action.executer(() => adminService.matchs.modifierBut(b.id, saisie), 'But modifié.').then(fin)} />
       ) : (
         <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '9px', backgroundColor: aSupprimer === b.id ? CLAIR.rougeClair : estInconnu(b.nomJoueur) ? '#fff6f6' : 'transparent' }}>
-          <span title={b.minute > 0 ? undefined : 'Minute inconnue'} style={{ fontFamily: CHIFFRES, fontSize: '18px', fontWeight: 800, color: b.minute > 0 ? CLAIR.vert : CLAIR.doux, width: '36px' }}>{b.minute > 0 ? `${b.minute}'` : '–'}</span>
+          <span title={b.minute > 0 ? undefined : 'Minute inconnue'} style={{ fontFamily: CHIFFRES, fontSize: '18px', fontWeight: 800, color: b.minute > 0 ? CLAIR.vert : CLAIR.doux, minWidth: '36px' }}>{texteMinute(b)}</span>
           <span style={{ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 700, color: estInconnu(b.nomJoueur) ? CLAIR.rouge : CLAIR.texte, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {estInconnu(b.nomJoueur) ? 'Buteur inconnu' : b.nomJoueur}
             {b.estPenalty && <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 800, color: CLAIR.doux }}>(pen.)</span>}
@@ -170,10 +198,12 @@ function CarteEvenements({ m, liste, noms, action }) {
   const [equipe, setEquipe] = useState(equipes[0]?.nom ?? '');
   const [nom, setNom] = useState('');
   const [minute, setMinute] = useState('');
+  const [additionnel, setAdditionnel] = useState('');
   const minuteNum = minute === '' ? 0 : Number(minute);
+  const addNum = Number(additionnel);
   const minuteValide = Number.isInteger(minuteNum) && minuteNum >= 0 && minuteNum <= 130;
   const idListe = 'joueurs-evenement';
-  const triee = [...liste].sort((x, y) => (x.minute || 999) - (y.minute || 999));
+  const triee = [...liste].sort(ordreChrono);
 
   // Un 2e jaune sans 1er jaune saisi pour ce joueur : on le signale (sans bloquer)
   const nomNet = nom.trim().toLowerCase();
@@ -181,9 +211,12 @@ function CarteEvenements({ m, liste, noms, action }) {
     ev.type === 2 && ev.nomEquipe === equipe && ev.nomJoueur.trim().toLowerCase() === nomNet);
 
   const valider = () => action.executer(
-    () => adminService.matchs.ajouterEvenement(m.id, { type, nomJoueur: nom.trim(), nomEquipe: equipe, minute: minuteNum }),
+    () => adminService.matchs.ajouterEvenement(m.id, {
+      type, nomJoueur: nom.trim(), nomEquipe: equipe, minute: minuteNum,
+      minuteAdditionnelle: minuteNum > 0 && addNum > 0 ? addNum : null,
+    }),
     `${TYPES_EVENEMENT.find(t => t.valeur === type)?.libelle} ajouté.`,
-  ).then(ok => { if (ok) { setNom(''); setMinute(''); setOuvert(false); } });
+  ).then(ok => { if (ok) { setNom(''); setMinute(''); setAdditionnel(''); setOuvert(false); } });
 
   return (
     <div style={CARTE}>
@@ -195,7 +228,7 @@ function CarteEvenements({ m, liste, noms, action }) {
         {liste.length === 0 && !ouvert && <span style={{ fontSize: '14px', color: CLAIR.doux }}>Aucun carton ni penalty manqué saisi.</span>}
         {triee.map(ev => (
           <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px', borderRadius: '10px', backgroundColor: CLAIR.tuile }}>
-            <span style={{ fontFamily: CHIFFRES, fontWeight: 800, fontSize: '17px', minWidth: '38px', color: CLAIR.texte }}>{ev.minute > 0 ? `${ev.minute}'` : '–'}</span>
+            <span style={{ fontFamily: CHIFFRES, fontWeight: 800, fontSize: '17px', minWidth: '38px', color: CLAIR.texte }}>{texteMinute(ev)}</span>
             <span style={{ width: '22px', display: 'inline-flex', justifyContent: 'center' }}><IconeEvenement type={ev.type} /></span>
             <span style={{ flex: 1, fontSize: '14px', color: CLAIR.texte }}>
               <strong>{estInconnu(ev.nomJoueur) ? 'Joueur inconnu' : ev.nomJoueur}</strong>{' '}
@@ -232,6 +265,7 @@ function CarteEvenements({ m, liste, noms, action }) {
               <datalist id={idListe}>{noms(equipes.find(e => e.nom === equipe)).map(n => <option key={n} value={n} />)}</datalist>
               <input type="number" min={0} max={130} value={minute} onChange={e => setMinute(e.target.value)} placeholder="Min." aria-label="Minute"
                 style={{ ...CHAMP, width: '80px' }} />
+              <ChampAdditionnel valeur={additionnel} onChange={setAdditionnel} desactive={minuteNum === 0} />
               <button disabled={action.envoi || !minuteValide} onClick={valider} style={{ ...BOUTON(CLAIR.vert, '#fff'), opacity: minuteValide ? 1 : 0.5 }}>
                 <Check size={14} /> Ajouter
               </button>

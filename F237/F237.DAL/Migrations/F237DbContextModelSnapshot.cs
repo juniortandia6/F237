@@ -120,6 +120,9 @@ namespace F237.DAL.Migrations
                     b.Property<int>("Minute")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MinuteAdditionnelle")
+                        .HasColumnType("int");
+
                     b.Property<string>("NomEquipe")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -310,6 +313,9 @@ namespace F237.DAL.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("Minute")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinuteAdditionnelle")
                         .HasColumnType("int");
 
                     b.Property<string>("NomEquipe")

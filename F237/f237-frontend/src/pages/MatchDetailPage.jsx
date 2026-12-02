@@ -67,7 +67,8 @@ function LienButeur({ b }) {
 // Minute d'un but : 23' ou 45+2'. Minute 0 = minute inconnue (saisie admin sans source) -> ''
 const minuteConnue = (b) => (b.minute ?? 0) > 0;
 const minuteBut = (b) => (minuteConnue(b) ? `${b.minute}${b.minuteAdditionnelle ? `+${b.minuteAdditionnelle}` : ''}'` : '');
-const ordreMinute = (b) => (minuteConnue(b) ? b.minute : 999); // minutes inconnues à la fin
+// minutes inconnues à la fin ; 90+7 après 90+2 (temps additionnel en décimales)
+const ordreMinute = (b) => (minuteConnue(b) ? b.minute + (b.minuteAdditionnelle ?? 0) / 100 : 999);
 const journeeDe = (m) => m.journee ?? m.numeroJournee ?? m.round ?? null;
 const stadeDe = (m) => m.stade ?? m.nomStade ?? m.lieu ?? m.venue ?? null;
 
@@ -391,7 +392,7 @@ function Chronologie({ m, autres = [] }) {
   });
   // Frise : buts + autres événements à minute connue, dans l'ordre (à minute égale, le but d'abord)
   const frise = [...avecScore, ...evAutres.filter(minuteConnue)]
-    .sort((a, b) => a.minute - b.minute || (a.autre ? 1 : 0) - (b.autre ? 1 : 0));
+    .sort((a, b) => a.minute - b.minute || (a.minuteAdditionnelle ?? 0) - (b.minuteAdditionnelle ?? 0) || (a.autre ? 1 : 0) - (b.autre ? 1 : 0));
   const premiereMT = frise.filter(ev => ev.minute <= 45);
   const deuxiemeMT = frise.filter(ev => ev.minute > 45);
 
