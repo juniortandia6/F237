@@ -332,7 +332,8 @@ function Evenement({ ev }) {
     [TYPE_EVENEMENT.CARTON_ROUGE]: t('matchDetail.cartonRouge'),
     [TYPE_EVENEMENT.DEUXIEME_JAUNE]: t('matchDetail.deuxiemeJaune'),
   }[ev.type];
-  const icone = ev.autre ? <IconeEvenement type={ev.type} taille={15} /> : '⚽';
+  // Penalty manqué : pas d'icône (la mention « penalty manqué » suffit)
+  const icone = penManque ? null : ev.autre ? <IconeEvenement type={ev.type} taille={15} /> : '⚽';
   const nom = penManque && inconnu ? t('matchDetail.tireurInconnu')
     : carton && inconnu ? t('matchDetail.joueurInconnu')
     : <LienButeur b={ev} />;
