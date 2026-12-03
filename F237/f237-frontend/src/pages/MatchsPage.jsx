@@ -350,10 +350,15 @@ const MatchsPage = () => {
   const mobile = useEcranMobile();
   const [matchs, setMatchs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [annee, setAnnee] = useState(ANNEE_ACTUELLE);
-  // Lien depuis l'accueil : /matchs?date=2026-11-07&comp=two
-  const [parametres] = useSearchParams();
-  const dateVoulue = parametres.get('date');
+  // Compétition, saison et jour choisis sont gardés dans l'adresse (/matchs?comp=two&saison=2027&date=2026-11-28) :
+  // en revenant d'une fiche de match (bouton Retour), on retrouve exactement la même vue.
+  // Aussi utilisé par les liens de l'accueil.
+  const [parametres, setParametres] = useSearchParams();
+  const [annee, setAnnee] = useState(() => {
+    const a = Number(parametres.get('saison'));
+    return SAISONS_DB[a] ? a : ANNEE_ACTUELLE;
+  });
+  const dateVoulueRef = useRef(parametres.get('date')); // jour à rouvrir au chargement (une seule fois)
   const [comp, setComp] = useState(parametres.get('comp') === 'two' ? 'two' : 'one');
   const saisonId = SAISONS_DB[annee]?.[comp] ?? null; // null = pas encore de données
   const [dateSelectionnee, setDateSelectionnee] = useState(null);
@@ -361,6 +366,21 @@ const MatchsPage = () => {
   const [directSeulement, setDirectSeulement] = useState(false);
   const calRef = useRef(null);
   const { matchsLive } = useLiveScores();
+
+  // Met à jour l'adresse sans créer d'entrée dans l'historique (Retour ramène bien à la page d'avant)
+  const majAdresse = (valeurs) => setParametres(prec => {
+    const p = new URLSearchParams(prec);
+    for (const [cle, val] of Object.entries(valeurs)) {
+      if (val == null) p.delete(cle); else p.set(cle, String(val));
+    }
+    return p;
+  }, { replace: true });
+
+  const choisirDate = (cle) => {
+    setDateSelectionnee(cle);
+    setDirectSeulement(false);
+    majAdresse({ date: cle });
+  };
 
   // Change de saison ou de compétition : on vide l'écran et on lance le chargement ici
   // (et pas dans l'effet, pour respecter la règle ESLint set-state-in-effect)
@@ -373,6 +393,12 @@ const MatchsPage = () => {
     setDateSelectionnee(null);
     setDirectSeulement(false);
     setLoading(nouvelId != null);
+    dateVoulueRef.current = null; // nouvelle compétition / saison : jour par défaut
+    majAdresse({
+      comp: nouvelleComp === 'two' ? 'two' : null,
+      saison: nouvelleAnnee === ANNEE_ACTUELLE ? null : nouvelleAnnee,
+      date: null,
+    });
   };
 
   useEffect(() => {
@@ -386,13 +412,14 @@ const MatchsPage = () => {
         // Date par défaut : le prochain jour de match (ou le dernier s'il n'y en a plus)
         const aujourd = cleJour(new Date());
         const dates = [...new Set(data.map(m => cleJour(m.dateMatch)))].sort();
+        const dateVoulue = dateVoulueRef.current;
         setDateSelectionnee(dateVoulue && dates.includes(dateVoulue)
           ? dateVoulue
           : dates.find(d => d >= aujourd) ?? dates[dates.length - 1] ?? null);
       })
       .catch(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [saisonId, dateVoulue]);
+  }, [saisonId]);
 
   // Scores en direct (SignalR) : on met à jour les matchs correspondants
   const matchsAJour = useMemo(() => {
@@ -507,7 +534,7 @@ const MatchsPage = () => {
                     active={!directSeulement && cle === dateSelectionnee}
                     aujourdhui={cle === aujourd}
                     nbMatchs={parJour.get(cle)?.length ?? 0}
-                    onClick={() => { setDateSelectionnee(cle); setDirectSeulement(false); }}
+                    onClick={() => choisirDate(cle)}
                   />
                 ))}
               </div>
