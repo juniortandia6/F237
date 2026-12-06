@@ -184,6 +184,23 @@ namespace F237.API.Services
                     SyncAutoService.Planifier(match.SaisonId, TimeSpan.FromMinutes(60));
                 }
 
+                // Match déplacé (ex. reporté du 2 au 6 décembre) : il se joue en ce moment, donc la date de
+                // l'API est la bonne. On la reprend si elle diffère de la nôtre de plus de 12 h, même si l'heure
+                // avait été corrigée à la main (l'ancienne date manuelle est forcément fausse puisqu'il joue).
+                // Écart plus petit : on garde une heure corrigée à la main.
+                if (fixture.DateMatch != default)
+                {
+                    var ecart = Math.Abs((fixture.DateMatch - match.DateMatch).TotalHours);
+                    if (ecart > 12 || (!match.HeureManuelle && ecart > 0))
+                    {
+                        _logger.LogInformation("📅 Match {Id} : date {Ancienne:u} -> {Nouvelle:u} (API, match en cours)",
+                            match.Id, match.DateMatch, fixture.DateMatch);
+                        match.DateMatch = fixture.DateMatch;
+                        match.DateApi = fixture.DateMatch;
+                        match.HeureManuelle = false;
+                    }
+                }
+
                 var ancienScore = $"{match.ScoreDomicile}-{match.ScoreExterieur}";
                 match.ScoreDomicile = fixture.ScoreDomicile;
                 match.ScoreExterieur = fixture.ScoreExterieur;

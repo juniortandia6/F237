@@ -421,13 +421,14 @@ const MatchsPage = () => {
     return () => { ignore = true; };
   }, [saisonId]);
 
-  // Scores en direct (SignalR) : on met à jour les matchs correspondants
+  // Scores en direct (SignalR) : on met à jour les matchs correspondants.
+  // La date vient aussi du direct : un match déplacé (reporté puis rejoué) s'affiche au bon jour.
   const matchsAJour = useMemo(() => {
     if (!matchsLive?.length) return matchs;
     const live = new Map(matchsLive.map(l => [l.apiFootballId, l]));
     return matchs.map(m => {
       const l = m.apiFootballId != null ? live.get(m.apiFootballId) : null;
-      return l ? { ...m, statut: 1, scoreDomicile: l.scoreDomicile, scoreExterieur: l.scoreExterieur, minute: l.minuteLive ?? l.minute ?? m.minuteLive ?? m.minute, statutCourt: l.statutCourt, minuteExtra: l.minuteExtra, buts: l.buts ?? m.buts } : m;
+      return l ? { ...m, dateMatch: l.dateMatch ?? m.dateMatch, statut: 1, scoreDomicile: l.scoreDomicile, scoreExterieur: l.scoreExterieur, minute: l.minuteLive ?? l.minute ?? m.minuteLive ?? m.minute, statutCourt: l.statutCourt, minuteExtra: l.minuteExtra, buts: l.buts ?? m.buts } : m;
     });
   }, [matchs, matchsLive]);
 
