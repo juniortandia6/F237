@@ -118,16 +118,29 @@ function EquipesPage() {
   const [equipes, setEquipes] = useState([]);
   // Données de la saison choisie : { annee, classements: { one, two }, matchs: { one, two } }
   const [saisonEtat, setSaisonEtat] = useState(null);
-  // Saison : reprise de l'adresse (?saison=2025) quand on revient d'une fiche club
-  const [parametres] = useSearchParams();
+  // Compétition, saison, tri et recherche sont gardés dans l'adresse (/equipes?comp=two&saison=2025&tri=nom&q=...) :
+  // en revenant d'une fiche club (bouton Retour), on retrouve exactement la même vue.
+  const [parametres, setParametres] = useSearchParams();
   const [annee, setAnnee] = useState(() => {
     const s = Number(parametres.get('saison'));
     return SAISONS_DB[s] ? s : ANNEE_ACTUELLE;
   });
   const [loadingEquipes, setLoadingEquipes] = useState(true);
-  const [comp, setComp] = useState('one');
-  const [recherche, setRecherche] = useState('');
-  const [tri, setTri] = useState('classement');
+  const [comp, setCompEtat] = useState(() => (parametres.get('comp') === 'two' ? 'two' : 'one'));
+  const [recherche, setRechercheEtat] = useState(() => parametres.get('q') ?? '');
+  const [tri, setTriEtat] = useState(() => parametres.get('tri') || 'classement');
+
+  // Met à jour l'adresse sans créer d'entrée dans l'historique (Retour ramène bien à la page d'avant).
+  // Valeur par défaut = paramètre retiré, pour garder une adresse courte.
+  const majAdresse = (cle, valeur) => setParametres(prec => {
+    const p = new URLSearchParams(prec);
+    if (valeur == null || valeur === '') p.delete(cle); else p.set(cle, String(valeur));
+    return p;
+  }, { replace: true });
+  const setComp = (c) => { setCompEtat(c); majAdresse('comp', c === 'two' ? 'two' : null); };
+  const setAnneeChoisie = (a) => { setAnnee(a); majAdresse('saison', a === ANNEE_ACTUELLE ? null : a); };
+  const setRecherche = (q) => { setRechercheEtat(q); majAdresse('q', q.trim() ? q : null); };
+  const setTri = (tr) => { setTriEtat(tr); majAdresse('tri', tr === 'classement' ? null : tr); };
 
   const saisonDispo = !!SAISONS_DB[annee]; // false = saison pas encore importée
 
@@ -223,7 +236,7 @@ function EquipesPage() {
         <div style={CONTENEUR}>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '24px', flexWrap: 'wrap' }}>
             <div>
-              <SelecteurSaison annee={annee} onChange={setAnnee} />
+              <SelecteurSaison annee={annee} onChange={setAnneeChoisie} />
               <h1 style={{ color: '#fff', fontSize: '56px', fontWeight: 400, lineHeight: 1.05, margin: '14px 0 10px', fontFamily: 'var(--font-titres)' }}>
                 {t('equipes.titre')}
               </h1>
@@ -324,7 +337,7 @@ function EquipesPage() {
               <p style={{ fontSize: '15px', color: CLAIR.doux, maxWidth: '440px', lineHeight: 1.5 }}>
                 {t('equipes.saisonIndispo')}
               </p>
-              <button onClick={() => setAnnee(ANNEE_ACTUELLE)}
+              <button onClick={() => setAnneeChoisie(ANNEE_ACTUELLE)}
                 style={{ marginTop: '6px', padding: '10px 20px', borderRadius: '999px', border: 'none', cursor: 'pointer', backgroundColor: CLAIR.vert, color: '#fff', fontSize: '14px', fontWeight: 700 }}>
                 {t('matchs.revenirSaison', { s: libelleSaison(ANNEE_ACTUELLE) })}
               </button>

@@ -791,7 +791,7 @@ function EquipeDetailPage() {
           {/* Fil d'Ariane */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '30px' }}>
           <nav style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-            {[[t('nav.accueil'), '/'], [t('nav.equipes'), `/equipes?saison=${annee}`]].map(([label, to]) => (
+            {[[t('nav.accueil'), '/'], [t('nav.equipes'), `/equipes?saison=${annee}${eliteOne ? '' : '&comp=two'}`]].map(([label, to]) => (
               <span key={to} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Link to={to} style={{ color: 'rgba(255,255,255,0.6)', textDecoration: 'none' }}
                   onMouseEnter={e => { e.currentTarget.style.color = '#fff'; }}
