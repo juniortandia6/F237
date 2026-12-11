@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, ArrowRight, Trophy, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../i18n';
 import { useLiveScores } from '../hooks/useLiveScores';
@@ -478,64 +478,74 @@ function PastilleMedaille({ rang, taille = 34 }) {
   );
 }
 
+// Petite médaille à ruban, comme sur le podium FIBA (ruban gris + médaille numérotée)
+const COULEUR_RUBAN = { 1: '#d4a017', 2: '#8d9396', 3: '#a5642c' };
+function MedailleRuban({ rang, taille = 24 }) {
+  const c = COULEUR_RUBAN[rang];
+  return (
+    <svg width={taille} height={taille * 1.25} viewBox="0 0 24 30" role="img" aria-label={MEDAILLES[rang].label}>
+      <path d="M6 0h4.5l3 8.5h-4.5z" fill={c} opacity="0.55" />
+      <path d="M18 0h-4.5l-3 8.5h4.5z" fill={c} opacity="0.8" />
+      <circle cx="12" cy="18.5" r="10" fill={c} />
+      <circle cx="12" cy="18.5" r="7.6" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="1" />
+      <text x="12" y="22.6" textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff"
+        fontFamily='"Outfit", Arial, sans-serif'>{rang}</text>
+    </svg>
+  );
+}
+
+// Carte du podium, sobre comme sur FIBA : fond gris plat, médaille, logo, nom, ligne de bilan.
+// La carte du 1er est plus haute ; les trois sont alignées en bas.
 function CartePodium({ e, rang }) {
   const { t } = useTranslation();
   const mobile = useEcranMobile();
-  const med = MEDAILLES[rang];
   const premier = rang === 1;
   const b = bilan(e, t);
+  const logo = logoEquipe(e);
+  const tailleLogo = mobile ? (premier ? 58 : 48) : (premier ? 84 : 66);
   return (
     <LienEquipe
       e={e}
       className="group"
       style={{
-        flex: 1, minWidth: 0, alignSelf: 'flex-end', position: 'relative',
-        backgroundColor: CLAIRE.surface,
-        borderRadius: '16px',
-        padding: mobile ? (premier ? '18px 8px 14px' : '14px 8px 12px') : (premier ? '26px 18px 22px' : '20px 18px 18px'),
-        minHeight: mobile ? (premier ? '210px' : '184px') : (premier ? '262px' : '226px'),
-        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px',
-        textAlign: 'center', textDecoration: 'none', overflow: 'hidden',
-        borderBottom: `4px solid ${med.couleur}`,
-        transition: 'transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease',
+        flex: 1, minWidth: 0, alignSelf: 'flex-end',
+        backgroundColor: '#e9ebea', borderRadius: '10px',
+        padding: mobile ? (premier ? '16px 8px 14px' : '12px 8px 12px') : (premier ? '22px 18px 20px' : '16px 18px 18px'),
+        minHeight: mobile ? (premier ? '196px' : '170px') : (premier ? '232px' : '198px'),
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: mobile ? '6px' : '8px',
+        textAlign: 'center', textDecoration: 'none',
+        transition: 'background-color 0.2s ease',
       }}
-      onMouseEnter={ev => { ev.currentTarget.style.transform = 'translateY(-4px)'; ev.currentTarget.style.boxShadow = '0 14px 28px rgba(20,40,30,0.12)'; ev.currentTarget.style.backgroundColor = '#ffffff'; }}
-      onMouseLeave={ev => { ev.currentTarget.style.transform = 'translateY(0)'; ev.currentTarget.style.boxShadow = 'none'; ev.currentTarget.style.backgroundColor = CLAIRE.surface; }}
+      onMouseEnter={ev => { ev.currentTarget.style.backgroundColor = '#dfe2e0'; }}
+      onMouseLeave={ev => { ev.currentTarget.style.backgroundColor = '#e9ebea'; }}
     >
-      {/* Médaille + rang */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <PastilleMedaille rang={rang} taille={premier ? 38 : 32} />
-        {premier && <Trophy size={20} color={med.couleur} fill={med.couleur} strokeWidth={1.5} />}
+      <MedailleRuban rang={rang} taille={mobile ? 20 : premier ? 26 : 22} />
+
+      {/* Logo du club, sans cercle ni cadre */}
+      <div style={{ height: `${tailleLogo + 6}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: mobile ? '2px 0' : '4px 0' }}>
+        {logo
+          ? <img src={logo} alt=""
+              className="transition-transform duration-300 group-hover:scale-105"
+              style={{ width: `${tailleLogo}px`, height: `${tailleLogo}px`, objectFit: 'contain' }} />
+          : <span style={{ width: `${tailleLogo * 0.8}px`, height: `${tailleLogo * 0.8}px`, borderRadius: '8px', backgroundColor: '#d6dad8' }} />}
       </div>
 
-      {/* Logo */}
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: mobile ? (premier ? '72px' : '60px') : (premier ? '104px' : '86px') }}>
-        {logoEquipe(e)
-          ? <img src={logoEquipe(e)} alt=""
-              className="transition-transform duration-300 group-hover:scale-110"
-              style={{ width: mobile ? (premier ? '64px' : '54px') : (premier ? '96px' : '78px'), height: mobile ? (premier ? '64px' : '54px') : (premier ? '96px' : '78px'), objectFit: 'contain' }} />
-          : <span style={{ width: mobile ? '54px' : '72px', height: mobile ? '54px' : '72px', borderRadius: '50%', backgroundColor: CLAIRE.border }} />}
-      </div>
-
-      {/* Nom */}
-      {/* Sur téléphone : nom sur 2 lignes au besoin (la carte est étroite) */}
+      {/* Nom (2 lignes au besoin sur téléphone) */}
       <span style={{
-        fontSize: mobile ? '14px' : premier ? '19px' : '17px', fontWeight: 800, color: CLAIRE.text, lineHeight: 1.2,
+        fontSize: mobile ? '14px' : premier ? '20px' : '18px', fontWeight: 800, color: '#141414', lineHeight: 1.15,
         maxWidth: '100%', overflow: 'hidden',
         ...(mobile
-          ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', minHeight: '34px' }
+          ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', minHeight: '32px' }
           : { textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
       }}>
         {nomEquipe(e)}
       </span>
 
-      {/* Points + bilan */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-        <span style={{ fontFamily: '"Barlow Condensed", Arial, sans-serif', fontSize: mobile ? (premier ? '26px' : '22px') : premier ? '30px' : '26px', fontWeight: 800, color: CLAIRE.vert, lineHeight: 1 }}>
-          {e.points ?? 0} <span style={{ fontSize: mobile ? '12px' : '14px', fontWeight: 700, color: CLAIRE.textMuted }}>{t('accueil.classements.pts')}</span>
-        </span>
-        {b && <span style={{ fontSize: mobile ? '11px' : '13px', color: CLAIRE.textMuted, fontWeight: 600 }}>{b}</span>}
-      </div>
+      {/* Bilan sur une ligne discrète, comme « Win/Loss: 6/1 » */}
+      <span style={{ fontSize: mobile ? '11px' : '13px', color: '#6b6f6d', fontWeight: 500, lineHeight: 1.3 }}>
+        <strong style={{ color: '#141414', fontWeight: 700 }}>{e.points ?? 0} {t('accueil.classements.pts')}</strong>
+        {b && <span>{mobile ? <br /> : ' · '}{b}</span>}
+      </span>
     </LienEquipe>
   );
 }
@@ -910,7 +920,7 @@ function SectionClassement({ signatureLive = '', live = false }) {
           )}
 
           {/* Podium : 2e – 1er – 3e */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: mobile ? '8px' : '16px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: mobile ? '8px' : '14px', marginBottom: '20px' }}>
             {podium[1] && <CartePodium e={podium[1]} rang={2} />}
             {podium[0] && <CartePodium e={podium[0]} rang={1} />}
             {podium[2] && <CartePodium e={podium[2]} rang={3} />}
