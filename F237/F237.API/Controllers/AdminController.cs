@@ -766,16 +766,42 @@ namespace F237.API.Controllers
         {
             var joueur = await _context.Joueurs.FirstOrDefaultAsync(j => j.Id == id);
             if (joueur == null) return NotFound(new { message = "Joueur introuvable." });
-            _context.Joueurs.Remove(joueur);
+
+            // Ses buts et ses événements (cartons, penaltys manqués) restent dans les matchs :
+            // on enlève seulement le lien vers sa fiche. Le nom saisi (NomJoueur) est gardé,
+            // donc les scores, la chronologie et le classement des buteurs ne bougent pas.
+            // Sans ça, SQL Server refuse la suppression (clé étrangère ButsMatch.JoueurId).
+            // Stratégie d'exécution : marche aussi si les reconnexions automatiques sont activées (Azure SQL)
+            var strategie = _context.Database.CreateExecutionStrategy();
             try
             {
-                await _context.SaveChangesAsync();
+                var butsDetaches = await strategie.ExecuteAsync(async () =>
+                {
+                    await using var transaction = await _context.Database.BeginTransactionAsync();
+                    var nbButs = await _context.ButsMatch.Where(b => b.JoueurId == id)
+                        .ExecuteUpdateAsync(u => u.SetProperty(b => b.JoueurId, (int?)null));
+                    await _context.EvenementsMatch.Where(e => e.JoueurId == id)
+                        .ExecuteUpdateAsync(u => u.SetProperty(e => e.JoueurId, (int?)null));
+                    _context.Joueurs.Remove(joueur);
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    return nbButs;
+                });
+                return Ok(new
+                {
+                    message = butsDetaches > 0
+                    ? $"Joueur supprimé. Ses {butsDetaches} but(s) restent dans les matchs, sous son nom."
+                    : "Joueur supprimé."
+                });
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex)
             {
-                return Conflict(new { message = "Ce joueur est lié à d'autres données : retire-le plutôt de l'effectif." });
+                // Autre donnée liée (ex. transfert) : on donne la vraie raison pour pouvoir corriger.
+                // (La transaction est annulée automatiquement : rien n'a été modifié.)
+                _context.ChangeTracker.Clear();
+                var detail = ex.InnerException?.Message ?? ex.Message;
+                return Conflict(new { message = $"Suppression impossible : ce joueur est encore lié à d'autres données ({detail}). Retire-le plutôt de l'effectif." });
             }
-            return NoContent();
         }
 
         private static string? ValiderJoueur(SaisieJoueurDto s)
