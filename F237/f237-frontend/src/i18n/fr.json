@@ -514,7 +514,17 @@
     "partager": "Partager",
     "lienCopie": "Lien copié",
     "minLecture": "{{n}} min de lecture",
-    "sommaire": "Sommaire"
+    "sommaire": "Sommaire",
+    "aLaUne": "À la une",
+    "toutesLesActus": "Toutes les actualités",
+    "rechercher": "Rechercher",
+    "rechercherPlaceholder": "Rechercher un article…",
+    "categorie": "Catégorie",
+    "categories": "Catégories",
+    "effacer": "Effacer la recherche",
+    "resultats_one": "{{count}} article trouvé",
+    "resultats_other": "{{count}} articles trouvés",
+    "toutAfficher": "Tout afficher"
   },
   "profil": {
     "chargement": "Chargement du profil...",
