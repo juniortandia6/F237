@@ -514,7 +514,17 @@
     "partager": "Share",
     "lienCopie": "Link copied",
     "minLecture": "{{n}} min read",
-    "sommaire": "Contents"
+    "sommaire": "Contents",
+    "aLaUne": "Top news",
+    "toutesLesActus": "All news",
+    "rechercher": "Search",
+    "rechercherPlaceholder": "Search for an article…",
+    "categorie": "Category",
+    "categories": "Categories",
+    "effacer": "Clear search",
+    "resultats_one": "{{count}} article found",
+    "resultats_other": "{{count}} articles found",
+    "toutAfficher": "Show all"
   },
   "profil": {
     "chargement": "Loading profile...",
