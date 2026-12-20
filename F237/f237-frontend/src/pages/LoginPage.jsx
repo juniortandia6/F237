@@ -1,7 +1,8 @@
 // f237-frontend/src/pages/LoginPage.jsx
-// Connexion, dans le style des autres pages :
-// bande sombre (dégradé vert + éclats) avec le texte à gauche et le formulaire
-// dans une carte blanche à droite.
+// Connexion, dans l'esprit de FIBA : photo plein écran (ballon sur la pelouse) et
+// formulaire dans une carte sombre translucide à gauche, le ballon restant visible à droite.
+// Photo : public/connexion/ballon-large.jpg (sur téléphone, seulement une bande en haut, ballon centré).
+// Photo de Peter Glaser sur Unsplash (licence Unsplash : usage libre, crédit apprécié).
 
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
@@ -12,45 +13,34 @@ import theme from "../theme";
 import { useEcranMobile } from '../hooks/useEcranMobile';
 import BoutonGoogle, { SeparateurOu } from "../components/BoutonGoogle";
 
-const CLAIR = {
-  texte: "#141414",
-  doux: "#6b7470",
-  bord: "#dfe5e1",
-  champ: "#f6f8f7",
-  vert: "#14532f",
+const S = {
+  texte: "#ffffff",
+  doux: "rgba(255,255,255,0.66)",
+  bord: "rgba(255,255,255,0.14)",
+  champ: "rgba(255,255,255,0.07)",
+  jaune: theme.yellow ?? "#fcd116",
+  vert: "#3ccf7a",
 };
 
-const FOND_BANDE = `linear-gradient(120deg, ${theme.greenDeep} 0%, #12462c 45%, #0f3a25 100%)`;
+// Dégradé du bouton principal : jaune → vert, les couleurs du drapeau sans le rouge
+const DEGRADE = `linear-gradient(90deg, ${S.jaune} 0%, #9be15d 50%, ${S.vert} 100%)`;
 
-function EclatsBande() {
-  return (
-    <svg viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true"
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
-      <polygon points="0,600 0,380 260,0 420,0" fill="#1f9d55" opacity="0.22" />
-      <polygon points="160,600 520,0 640,0 330,600" fill="#3ccf7a" opacity="0.10" />
-      <polygon points="1440,0 1440,260 1180,600 1010,600" fill="#e1252b" opacity="0.16" />
-      <polygon points="1300,0 1440,0 1440,90 1240,420" fill="#fcd116" opacity="0.10" />
-      <polygon points="760,600 980,180 1060,180 900,600" fill="#1f9d55" opacity="0.10" />
-    </svg>
-  );
-}
-
-// Champ de formulaire avec icône (et bouton œil pour le mot de passe)
+// Champ de formulaire sombre avec icône (et bouton œil pour le mot de passe)
 function Champ({ label, icone: Icone, type, value, onChange, placeholder, autoComplete, droite }) {
   const [focus, setFocus] = useState(false);
   return (
     <label style={{ display: "block" }}>
-      <span style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "#3d4441", letterSpacing: "0.6px", textTransform: "uppercase", marginBottom: "7px" }}>
+      <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: S.doux, letterSpacing: "0.6px", textTransform: "uppercase", marginBottom: "7px" }}>
         {label}
       </span>
       <span style={{
         display: "flex", alignItems: "center", gap: "10px", padding: "0 14px",
-        backgroundColor: focus ? "#fff" : CLAIR.champ, borderRadius: "12px",
-        border: `1.5px solid ${focus ? theme.green : CLAIR.bord}`,
-        boxShadow: focus ? "0 0 0 4px rgba(31,157,85,0.12)" : "none",
+        backgroundColor: focus ? "rgba(255,255,255,0.11)" : S.champ, borderRadius: "12px",
+        border: `1.5px solid ${focus ? S.vert : S.bord}`,
+        boxShadow: focus ? "0 0 0 4px rgba(60,207,122,0.15)" : "none",
         transition: "all 0.15s ease",
       }}>
-        <Icone size={17} color={focus ? theme.green : CLAIR.doux} style={{ flexShrink: 0 }} />
+        <Icone size={17} color={focus ? S.vert : S.doux} style={{ flexShrink: 0 }} />
         <input
           type={type}
           value={value}
@@ -60,7 +50,8 @@ function Champ({ label, icone: Icone, type, value, onChange, placeholder, autoCo
           required
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
-          style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", padding: "13px 0", fontSize: "15px", color: CLAIR.texte }}
+          className="champ-sombre"
+          style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", padding: "13px 0", fontSize: "15px", color: S.texte }}
         />
         {droite}
       </span>
@@ -68,12 +59,22 @@ function Champ({ label, icone: Icone, type, value, onChange, placeholder, autoCo
   );
 }
 
-// Textes : auth.login.avantages.<cle>.titre / .texte
+// Textes : auth.login.avantages.<cle>.titre
 const AVANTAGES = [
   { icone: Coins, cle: "points" },
   { icone: Target, cle: "pronostics" },
   { icone: Trophy, cle: "classement" },
 ];
+
+// Placeholder lisible et autofill du navigateur qui garde le fond sombre
+const STYLE_CHAMPS = `
+.champ-sombre::placeholder { color: rgba(255,255,255,0.38); }
+.champ-sombre:-webkit-autofill, .champ-sombre:-webkit-autofill:hover, .champ-sombre:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #1b2a22 inset;
+  caret-color: #fff;
+  transition: background-color 9999s;
+}`;
 
 function LoginPage() {
   const mobile = useEcranMobile();
@@ -114,60 +115,63 @@ function LoginPage() {
     }
   };
 
+  // Voile sombre : fort à gauche (sous la carte), transparent sur le ballon à droite
+  const voile = mobile
+    ? "linear-gradient(180deg, rgba(4,14,9,0.1) 0px, rgba(4,14,9,0.35) 200px, #0a1a11 360px)"
+    : "linear-gradient(90deg, rgba(4,14,9,0.88) 0%, rgba(4,14,9,0.6) 32%, rgba(4,14,9,0.08) 62%, rgba(4,14,9,0) 100%), linear-gradient(0deg, rgba(4,14,9,0.45) 0%, rgba(4,14,9,0) 35%)";
+
   return (
-    <section style={{ position: "relative", overflow: "hidden", background: FOND_BANDE, minHeight: "calc(100vh - 100px)", display: "flex", alignItems: "center", padding: "56px 0" }}>
-      <EclatsBande />
+    <section style={{
+      position: "relative", overflow: "hidden", minHeight: "calc(100vh - 100px)", display: "flex", alignItems: mobile ? "flex-start" : "center",
+      padding: mobile ? "250px 0 32px" : "48px 0",
+      backgroundColor: "#0a1a11",
+      backgroundImage: `${voile}, url(/connexion/ballon-large.jpg)`,
+      backgroundSize: mobile ? "100% 100%, auto 360px" : "cover", backgroundPosition: mobile ? "0 0, 70% top" : "62% 62%", backgroundRepeat: "no-repeat",
+    }}>
+      <style>{STYLE_CHAMPS}</style>
 
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_440px]"
-        style={{ position: "relative", width: "100%", maxWidth: "1150px", margin: "0 auto", padding: "0 var(--marge-page)", boxSizing: "content-box", alignItems: "center" }}>
-
-        {/* ── Gauche : message + avantages ─────────────────────────────── */}
-        <div>
-          <p style={{ color: theme.yellow, fontSize: "13px", fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase", marginBottom: "10px" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: "1300px", margin: "0 auto", padding: "0 var(--marge-page)", boxSizing: "border-box" }}>
+        <div style={{
+          width: "100%", maxWidth: mobile ? "none" : "470px",
+          backgroundColor: "rgba(10,22,16,0.62)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+          border: `1px solid ${S.bord}`, borderRadius: "22px",
+          padding: mobile ? "28px 22px 24px" : "40px 38px 32px",
+          boxShadow: "0 30px 80px rgba(0,0,0,0.45)",
+        }}>
+          {/* Titre */}
+          <p style={{ color: S.jaune, fontSize: "12px", fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase", margin: "0 0 8px" }}>
             {t('auth.login.surtitre')}
           </p>
-          <h1 style={{ color: "#fff", fontSize: mobile ? "36px" : "60px", fontWeight: 400, lineHeight: 1.05, marginBottom: "14px", fontFamily: 'var(--font-titres)' }}>
+          <h1 style={{ color: S.texte, fontSize: mobile ? "34px" : "44px", fontWeight: 400, lineHeight: 1.05, margin: "0 0 10px", fontFamily: 'var(--font-titres)' }}>
             {t('auth.login.titre')}
           </h1>
-          <p style={{ color: "rgba(255,255,255,0.72)", fontSize: "17px", lineHeight: 1.55, maxWidth: "460px", marginBottom: "32px" }}>
+          <p style={{ color: S.doux, fontSize: "15px", lineHeight: 1.5, margin: "0 0 18px" }}>
             {t('auth.login.intro')}
           </p>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {/* Avantages en petites pastilles */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "24px" }}>
             {AVANTAGES.map(({ icone: Icone, cle }) => (
-              <div key={cle} style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                <span style={{
-                  width: "44px", height: "44px", borderRadius: "12px", flexShrink: 0,
-                  backgroundColor: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                }}>
-                  <Icone size={20} color={theme.greenBright} />
-                </span>
-                <div>
-                  <div style={{ color: "#fff", fontWeight: 800, fontSize: "15px" }}>{t(`auth.login.avantages.${cle}.titre`)}</div>
-                  <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "13px" }}>{t(`auth.login.avantages.${cle}.texte`)}</div>
-                </div>
-              </div>
+              <span key={cle} style={{
+                display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 11px", borderRadius: "999px",
+                backgroundColor: "rgba(255,255,255,0.07)", border: `1px solid ${S.bord}`, color: "#fff", fontSize: "12px", fontWeight: 700,
+              }}>
+                <Icone size={14} color={S.vert} /> {t(`auth.login.avantages.${cle}.titre`)}
+              </span>
             ))}
           </div>
-        </div>
-
-        {/* ── Droite : carte du formulaire ─────────────────────────────── */}
-        <div style={{ backgroundColor: "#fff", borderRadius: "20px", padding: "34px 32px 28px", boxShadow: "0 24px 60px rgba(0,0,0,0.35)" }}>
-          <h2 style={{ fontSize: "26px", fontWeight: 800, color: CLAIR.texte, marginBottom: "4px" }}>{t('auth.login.connexion')}</h2>
-          <p style={{ fontSize: "14px", color: CLAIR.doux, marginBottom: "24px" }}>{t('auth.login.consigne')}</p>
 
           {erreur && (
             <div role="alert" style={{
               display: "flex", alignItems: "center", gap: "8px", padding: "11px 14px", marginBottom: "18px",
-              borderRadius: "12px", backgroundColor: "#fdecec", border: "1px solid #f6c9ca", color: "#b4161b", fontSize: "14px", fontWeight: 600,
+              borderRadius: "12px", backgroundColor: "rgba(225,37,43,0.16)", border: "1px solid rgba(225,37,43,0.45)", color: "#ffb4b6", fontSize: "14px", fontWeight: 600,
             }}>
               <AlertCircle size={16} style={{ flexShrink: 0 }} /> {erreur}
             </div>
           )}
 
-          <BoutonGoogle onJeton={connexionGoogle} />
-          <SeparateurOu />
+          <BoutonGoogle onJeton={connexionGoogle} sombre />
+          <SeparateurOu sombre />
 
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <Champ
@@ -182,7 +186,7 @@ function LoginPage() {
               droite={
                 <button type="button" onClick={() => setVoirMdp(v => !v)}
                   aria-label={voirMdp ? t('auth.masquerMdp') : t('auth.afficherMdp')}
-                  style={{ border: "none", background: "none", cursor: "pointer", padding: "4px", display: "flex", color: CLAIR.doux }}>
+                  style={{ border: "none", background: "none", cursor: "pointer", padding: "4px", display: "flex", color: S.doux }}>
                   {voirMdp ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               }
@@ -194,10 +198,10 @@ function LoginPage() {
               className="transition-all hover:brightness-110"
               style={{
                 marginTop: "6px", width: "100%", padding: "14px", borderRadius: "999px", border: "none",
-                backgroundColor: theme.green, color: "#fff", fontSize: "16px", fontWeight: 800,
+                background: DEGRADE, color: "#0b2416", fontSize: "16px", fontWeight: 800,
                 cursor: loading ? "wait" : "pointer", opacity: loading ? 0.8 : 1,
                 display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-                boxShadow: "0 8px 20px rgba(31,157,85,0.35)",
+                boxShadow: "0 10px 26px rgba(60,207,122,0.28)",
               }}
             >
               {loading
@@ -206,24 +210,13 @@ function LoginPage() {
             </button>
           </form>
 
-          {/* Séparateur + lien d'inscription */}
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "24px 0 18px" }}>
-            <span style={{ flex: 1, height: "1px", backgroundColor: CLAIR.bord }} />
-            <span style={{ fontSize: "12px", color: CLAIR.doux, fontWeight: 600 }}>{t('auth.login.nouveau')}</span>
-            <span style={{ flex: 1, height: "1px", backgroundColor: CLAIR.bord }} />
-          </div>
-
-          <Link to="/register"
-            className="transition-colors"
-            style={{
-              display: "block", textAlign: "center", padding: "13px", borderRadius: "999px",
-              border: `1.5px solid ${CLAIR.vert}`, color: CLAIR.vert, fontWeight: 800, fontSize: "15px", textDecoration: "none",
-            }}
-            onMouseEnter={e => { e.currentTarget.style.backgroundColor = "#e8f3ec"; }}
-            onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; }}
-          >
-            {t('auth.login.creerCompte')}
-          </Link>
+          {/* Lien d'inscription */}
+          <p style={{ textAlign: "center", margin: "22px 0 0", fontSize: "14px", color: S.doux }}>
+            {t('auth.login.nouveau')}{" "}
+            <Link to="/register" style={{ color: S.jaune, fontWeight: 800, textDecoration: "underline", textUnderlineOffset: "3px" }}>
+              {t('auth.login.creerCompte')}
+            </Link>
+          </p>
         </div>
       </div>
     </section>
