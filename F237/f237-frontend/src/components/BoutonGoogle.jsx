@@ -30,8 +30,9 @@ function chargerScriptGoogle() {
 /**
  * onJeton(credential) : appelé avec le jeton Google ; doit renvoyer une promesse.
  * texte : 'continue_with' (par défaut) ou 'signup_with'.
+ * sombre : bouton noir de Google, pour les cartes foncées.
  */
-export default function BoutonGoogle({ onJeton, texte = 'continue_with' }) {
+export default function BoutonGoogle({ onJeton, texte = 'continue_with', sombre = false }) {
   const { t, i18n } = useTranslation();
   const conteneur = useRef(null);
   const rappel = useRef(onJeton);
@@ -55,7 +56,7 @@ export default function BoutonGoogle({ onJeton, texte = 'continue_with' }) {
         conteneur.current.innerHTML = '';
         window.google.accounts.id.renderButton(conteneur.current, {
           type: 'standard',
-          theme: 'outline',
+          theme: sombre ? 'filled_black' : 'outline',
           size: 'large',
           shape: 'pill',
           text: texte,
@@ -66,13 +67,15 @@ export default function BoutonGoogle({ onJeton, texte = 'continue_with' }) {
       })
       .catch(() => { if (!annule) setIndisponible(true); });
     return () => { annule = true; };
-  }, [texte, i18n.language]);
+  }, [texte, sombre, i18n.language]);
 
   if (!CLIENT_ID) return null;
 
   return (
     <div>
-      <div ref={conteneur} style={{ display: 'flex', justifyContent: 'center', minHeight: '44px' }} />
+      {/* colorScheme 'light' : le site est en color-scheme dark ; sans ça, le navigateur peint un fond
+          blanc opaque derrière l'iframe de Google (rectangle blanc autour du bouton sur fond sombre). */}
+      <div ref={conteneur} style={{ display: 'flex', justifyContent: 'center', minHeight: '44px', colorScheme: 'light' }} />
       {indisponible && (
         <p style={{ fontSize: '12px', color: '#6b7470', textAlign: 'center', marginTop: '6px' }}>
           {t('auth.google.indisponible')}
@@ -83,14 +86,15 @@ export default function BoutonGoogle({ onJeton, texte = 'continue_with' }) {
 }
 
 /** Séparateur « ou » entre le bouton Google et le formulaire (rien si Google n'est pas configuré). */
-export function SeparateurOu() {
+export function SeparateurOu({ sombre = false }) {
   const { t } = useTranslation();
   if (!CLIENT_ID) return null;
+  const trait = sombre ? 'rgba(255,255,255,0.16)' : '#dfe5e1';
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '18px 0', color: '#6b7470', fontSize: '13px', fontWeight: 600 }}>
-      <span style={{ flex: 1, height: '1px', backgroundColor: '#dfe5e1' }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '18px 0', color: sombre ? 'rgba(255,255,255,0.7)' : '#6b7470', fontSize: '13px', fontWeight: 600 }}>
+      <span style={{ flex: 1, height: '1px', backgroundColor: trait }} />
       {t('auth.google.ou')}
-      <span style={{ flex: 1, height: '1px', backgroundColor: '#dfe5e1' }} />
+      <span style={{ flex: 1, height: '1px', backgroundColor: trait }} />
     </div>
   );
 }

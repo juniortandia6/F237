@@ -1,7 +1,8 @@
 // f237-frontend/src/pages/LoginPage.jsx
 // Connexion, dans l'esprit de FIBA : photo plein écran (ballon sur la pelouse) et
 // formulaire dans une carte sombre translucide à gauche, le ballon restant visible à droite.
-// Photo : public/connexion/ballon-large.jpg (sur téléphone, seulement une bande en haut, ballon centré).
+// Photos : public/connexion/ballon.jpg (ordinateur : placée à droite de la carte pour que le ballon
+// soit toujours entièrement visible) et ballon-large.jpg (téléphone : bandeau en haut).
 // Photo de Peter Glaser sur Unsplash (licence Unsplash : usage libre, crédit apprécié).
 
 import { useState } from "react";
@@ -67,14 +68,19 @@ const AVANTAGES = [
 ];
 
 // Placeholder lisible et autofill du navigateur qui garde le fond sombre
+// (le fond de l'autofill reste transparent grâce à la transition très longue : pas de bloc clair dans le champ)
 const STYLE_CHAMPS = `
 .champ-sombre::placeholder { color: rgba(255,255,255,0.38); }
 .champ-sombre:-webkit-autofill, .champ-sombre:-webkit-autofill:hover, .champ-sombre:-webkit-autofill:focus {
   -webkit-text-fill-color: #fff;
-  -webkit-box-shadow: 0 0 0 1000px #1b2a22 inset;
   caret-color: #fff;
-  transition: background-color 9999s;
+  font-size: 15px;
+  transition: background-color 99999s ease 0s, color 99999s ease 0s;
 }`;
+
+const LARGEUR_CARTE = 500;
+// Bord droit de la carte : marge du conteneur centré (1300px) + marge de page + carte + espace
+const BORD_CARTE = `calc(max(0px, (100% - 1300px) / 2) + var(--marge-page) + ${LARGEUR_CARTE}px + 24px)`;
 
 function LoginPage() {
   const mobile = useEcranMobile();
@@ -115,25 +121,33 @@ function LoginPage() {
     }
   };
 
-  // Voile sombre : fort à gauche (sous la carte), transparent sur le ballon à droite
-  const voile = mobile
-    ? "linear-gradient(180deg, rgba(4,14,9,0.1) 0px, rgba(4,14,9,0.35) 200px, #0a1a11 360px)"
-    : "linear-gradient(90deg, rgba(4,14,9,0.88) 0%, rgba(4,14,9,0.6) 32%, rgba(4,14,9,0.08) 62%, rgba(4,14,9,0) 100%), linear-gradient(0deg, rgba(4,14,9,0.45) 0%, rgba(4,14,9,0) 35%)";
-
   return (
     <section style={{
       position: "relative", overflow: "hidden", minHeight: "calc(100vh - 100px)", display: "flex", alignItems: mobile ? "flex-start" : "center",
       padding: mobile ? "250px 0 32px" : "48px 0",
       backgroundColor: "#0a1a11",
-      backgroundImage: `${voile}, url(/connexion/ballon-large.jpg)`,
-      backgroundSize: mobile ? "100% 100%, auto 360px" : "cover", backgroundPosition: mobile ? "0 0, 70% top" : "62% 62%", backgroundRepeat: "no-repeat",
+      backgroundImage: mobile
+        ? "linear-gradient(180deg, rgba(4,14,9,0.1) 0px, rgba(4,14,9,0.35) 200px, #0a1a11 360px), url(/connexion/ballon-large.jpg)"
+        : `radial-gradient(ellipse at 20% 30%, rgba(31,157,85,0.18), transparent 60%), linear-gradient(160deg, #0d2218 0%, #08150e 100%)`,
+      backgroundSize: mobile ? "100% 100%, auto 360px" : "100% 100%",
+      backgroundPosition: mobile ? "0 0, 70% top" : "center",
+      backgroundRepeat: "no-repeat",
     }}>
+      {/* Ordinateur : la photo nette occupe tout l'espace à droite de la carte, ballon centré dedans,
+          avec un fondu à gauche pour se fondre dans le fond sombre */}
+      {!mobile && (
+        <div aria-hidden style={{
+          position: "absolute", top: 0, bottom: 0, right: 0, left: BORD_CARTE,
+          backgroundImage: "url(/connexion/ballon.jpg)", backgroundSize: "cover", backgroundPosition: "40% 58%",
+          WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 14%, #000 30%)", maskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.6) 14%, #000 30%)",
+        }} />
+      )}
       <style>{STYLE_CHAMPS}</style>
 
       <div style={{ position: "relative", width: "100%", maxWidth: "1300px", margin: "0 auto", padding: "0 var(--marge-page)", boxSizing: "border-box" }}>
         <div style={{
-          width: "100%", maxWidth: mobile ? "none" : "470px",
-          backgroundColor: "rgba(10,22,16,0.62)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+          width: "100%", maxWidth: mobile ? "none" : `${LARGEUR_CARTE}px`,
+          backgroundColor: "rgba(10,22,16,0.72)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
           border: `1px solid ${S.bord}`, borderRadius: "22px",
           padding: mobile ? "28px 22px 24px" : "40px 38px 32px",
           boxShadow: "0 30px 80px rgba(0,0,0,0.45)",
@@ -142,7 +156,7 @@ function LoginPage() {
           <p style={{ color: S.jaune, fontSize: "12px", fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase", margin: "0 0 8px" }}>
             {t('auth.login.surtitre')}
           </p>
-          <h1 style={{ color: S.texte, fontSize: mobile ? "34px" : "44px", fontWeight: 400, lineHeight: 1.05, margin: "0 0 10px", fontFamily: 'var(--font-titres)' }}>
+          <h1 style={{ color: S.texte, fontSize: mobile ? "32px" : "40px", fontWeight: 400, lineHeight: 1.05, margin: "0 0 10px", fontFamily: 'var(--font-titres)' }}>
             {t('auth.login.titre')}
           </h1>
           <p style={{ color: S.doux, fontSize: "15px", lineHeight: 1.5, margin: "0 0 18px" }}>
