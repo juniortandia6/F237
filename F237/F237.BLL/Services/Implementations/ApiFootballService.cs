@@ -68,7 +68,11 @@ namespace F237.BLL.Services.Implementations
         /// dans le plan gratuit). API-Football répond 200 même en cas d'erreur :
         /// il faut lire le champ "errors".
         /// </summary>
-        private async Task<JsonElement> GetApiAsync(string url)
+        private async Task<JsonElement> GetApiAsync(string url) =>
+            (await GetRacineApiAsync(url)).GetProperty("response");
+
+        // Réponse complète (avec "paging") : pour les endpoints paginés comme /odds
+        private async Task<JsonElement> GetRacineApiAsync(string url)
         {
             HttpResponseMessage response;
             var tentative = 0;
@@ -119,7 +123,7 @@ namespace F237.BLL.Services.Implementations
                     throw new ApiFootballException(message);
             }
 
-            return racine.GetProperty("response");
+            return racine;
         }
 
         private static int? EntierOuNull(JsonElement e) =>
@@ -812,6 +816,88 @@ namespace F237.BLL.Services.Implementations
             }
             return total;
         }
+
+        // ── Cotes ───────────────────────────────────────────────────────────
+
+        private const int PARI_VAINQUEUR = 1;   // "Match Winner" : Home / Draw / Away
+        private const int PAGES_COTES_MAX = 10; // sécurité (une page = 10 matchs)
+
+        public async Task<int> SyncCotesAsync(int leagueId, int saison)
+        {
+            // 1. Lecture de toutes les pages : fixture -> cotes moyennes
+            var cotes = new Dictionary<int, (decimal Dom, decimal Nul, decimal Ext)>();
+            var page = 1;
+            var totalPages = 1;
+            do
+            {
+                var racine = await GetRacineApiAsync($"/odds?league={leagueId}&season={saison}&bet={PARI_VAINQUEUR}&page={page}");
+                if (racine.TryGetProperty("paging", out var paging) && paging.TryGetProperty("total", out var tot) && tot.ValueKind == JsonValueKind.Number)
+                    totalPages = tot.GetInt32();
+
+                foreach (var item in racine.GetProperty("response").EnumerateArray())
+                {
+                    var fixtureId = item.GetProperty("fixture").GetProperty("id").GetInt32();
+                    var moyenne = MoyenneCotes(item);
+                    if (moyenne != null) cotes[fixtureId] = moyenne.Value;
+                }
+                page++;
+            } while (page <= totalPages && page <= PAGES_COTES_MAX);
+
+            if (cotes.Count == 0) return 0;
+
+            // 2. Mise à jour des matchs pas encore commencés (les cotes d'un match en cours ou fini ne bougent plus)
+            var ids = cotes.Keys.ToList();
+            var matchs = await _context.Matchs
+                .Where(m => ids.Contains(m.ApiFootballId) && m.Statut == StatutMatchEnum.Planifié)
+                .ToListAsync();
+            foreach (var m in matchs)
+            {
+                var (dom, nul, ext) = cotes[m.ApiFootballId];
+                m.CoteDomicile = dom;
+                m.CoteNul = nul;
+                m.CoteExterieur = ext;
+                m.CotesMajLe = DateTime.UtcNow;
+            }
+            await _context.SaveChangesAsync();
+            return matchs.Count;
+        }
+
+        // Moyenne des cotes Home / Draw / Away de tous les bookmakers qui donnent les trois
+        private static (decimal Dom, decimal Nul, decimal Ext)? MoyenneCotes(JsonElement item)
+        {
+            var dom = new List<decimal>(); var nul = new List<decimal>(); var ext = new List<decimal>();
+            if (!item.TryGetProperty("bookmakers", out var bookmakers) || bookmakers.ValueKind != JsonValueKind.Array) return null;
+
+            foreach (var bk in bookmakers.EnumerateArray())
+            {
+                if (!bk.TryGetProperty("bets", out var bets)) continue;
+                foreach (var bet in bets.EnumerateArray())
+                {
+                    if (!bet.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number || id.GetInt32() != PARI_VAINQUEUR) continue;
+                    decimal? h = null, d = null, a = null;
+                    foreach (var v in bet.GetProperty("values").EnumerateArray())
+                    {
+                        var cote = Cote(v.GetProperty("odd"));
+                        switch (v.GetProperty("value").GetString())
+                        {
+                            case "Home": h = cote; break;
+                            case "Draw": d = cote; break;
+                            case "Away": a = cote; break;
+                        }
+                    }
+                    // Cote sous 1.01 = donnée fausse
+                    if (h >= 1.01m && d >= 1.01m && a >= 1.01m) { dom.Add(h!.Value); nul.Add(d!.Value); ext.Add(a!.Value); }
+                }
+            }
+            if (dom.Count == 0) return null;
+            return (Math.Round(dom.Average(), 2), Math.Round(nul.Average(), 2), Math.Round(ext.Average(), 2));
+        }
+
+        // L'API donne les cotes en texte ("2.15")
+        private static decimal? Cote(JsonElement e) =>
+            e.ValueKind == JsonValueKind.String
+            && decimal.TryParse(e.GetString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c)
+                ? c : e.ValueKind == JsonValueKind.Number ? e.GetDecimal() : (decimal?)null;
 
         public async Task<QuotaApiFootball?> GetQuotaAsync()
         {

@@ -42,6 +42,14 @@ namespace F237.DAL.Data
                 .HasForeignKey(m => m.EquipeExterieurId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Cotes : 2 décimales (ex. 2.15)
+            modelBuilder.Entity<Match>(e =>
+            {
+                e.Property(m => m.CoteDomicile).HasPrecision(6, 2);
+                e.Property(m => m.CoteNul).HasPrecision(6, 2);
+                e.Property(m => m.CoteExterieur).HasPrecision(6, 2);
+            });
+
             // Transfert - Equipe (double relation)
             modelBuilder.Entity<Transfert>()
                 .HasOne(t => t.EquipeDepart)

@@ -404,6 +404,21 @@ namespace F237.DAL.Migrations
                     b.Property<int>("ApiFootballId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("CoteDomicile")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal?>("CoteExterieur")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal?>("CoteNul")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<DateTime?>("CotesMajLe")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("DateApi")
                         .HasColumnType("datetime2");
 

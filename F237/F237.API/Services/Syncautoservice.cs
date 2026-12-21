@@ -12,7 +12,7 @@ namespace F237.API.Services
     ///      saison 10 min puis 60 min après la fin -> score final, buteurs, classement
     ///      et flèches d'évolution à jour (l'API met parfois quelques minutes à suivre).
     ///   2. Toutes les 6 heures : réimport des saisons en cours -> heures corrigées,
-    ///      matchs reportés, nouveaux matchs programmés.
+    ///      matchs reportés, nouveaux matchs programmés ; + cotes des matchs à venir (Elite One).
     /// Un import de saison coûte environ 5 requêtes : largement dans le plan Pro.
     /// </summary>
     public class SyncAutoService : BackgroundService
@@ -115,6 +115,20 @@ namespace F237.API.Services
                 await classements.RecalculerClassementAsync(resultat.SaisonId);
                 _logger.LogInformation("🧮 Classement recalculé depuis nos matchs ({Raison})",
                     resultat.ClassementCalcule ? "Elite Two" : $"{resultat.ScoresManuelsGardes} score(s) saisi(s) à la main");
+            }
+
+            // Cotes 1 / X / 2 : seule l'Elite One en a dans l'API (1 à 3 requêtes)
+            if (leagueId == 411)
+            {
+                try
+                {
+                    var nb = await api.SyncCotesAsync(leagueId, saison.Annee);
+                    _logger.LogInformation("🎲 Cotes mises à jour : {Nb} match(s)", nb);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "⚠️ Cotes non mises à jour");
+                }
             }
 
             _logger.LogInformation("🔄 Import auto ({Raison}) : {Nom} — {Matchs} matchs, {Classement} lignes de classement, {Buts} buts, erreur : {Erreur}",

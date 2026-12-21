@@ -20,6 +20,13 @@ namespace F237.BLL.Services.Interfaces
         /// </summary>
         Task<ResultatImportSaison> ImporterSaisonAsync(int leagueId, int saison);
 
+        /// <summary>
+        /// Cotes 1 / X / 2 des matchs à venir (GET /odds, pari "Match Winner").
+        /// Moyenne de tous les bookmakers. Renvoie le nombre de matchs mis à jour.
+        /// Seule l'Elite One (411) a des cotes dans l'API.
+        /// </summary>
+        Task<int> SyncCotesAsync(int leagueId, int saison);
+
         /// <summary>Requêtes restantes aujourd'hui (GET /status, ne consomme pas de quota).</summary>
         Task<QuotaApiFootball?> GetQuotaAsync();
 

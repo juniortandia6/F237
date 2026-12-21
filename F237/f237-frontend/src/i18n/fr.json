@@ -430,7 +430,9 @@
     "tout": "Tout",
     "match": "Match",
     "voirMatch": "Voir le match",
-    "cotesIndicatives": "Cotes indicatives : les paris réels arrivent bientôt."
+    "cotesIndicatives": "Cotes moyennes des bookmakers (API-Football), mises à jour toutes les 6 h. Les points restent fictifs.",
+    "cotesBientot": "Cotes bientôt disponibles",
+    "pasDeCotesEliteTwo": "Pas encore de cotes pour l'Elite Two"
   },
   "auth": {
     "email": "Email",

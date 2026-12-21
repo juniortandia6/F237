@@ -92,13 +92,17 @@ function Logo({ equipe, taille = 28 }) {
       }}>{equipe?.nom?.substring(0, 2).toUpperCase()}</span>;
 }
 
-// Cotes de démonstration (à remplacer par les vraies cotes du backend)
-// detail = clé de traduction jouer.cotes.<type>
-const COTES = [
-  { label: '1', cote: 2.10, type: 'dom' },
-  { label: 'X', cote: 3.20, type: 'nul' },
-  { label: '2', cote: 2.80, type: 'ext' },
-];
+// Cotes 1 / X / 2 du match : moyenne des bookmakers, venue d'API-Football via le backend
+// (mises à jour toutes les 6 h). null = pas encore de cotes (Elite Two, ou match encore loin).
+// type = clé de traduction jouer.cotes.<type>
+function cotesDuMatch(p) {
+  if (p.coteDomicile == null || p.coteNul == null || p.coteExterieur == null) return null;
+  return [
+    { label: '1', cote: Number(p.coteDomicile), type: 'dom' },
+    { label: 'X', cote: Number(p.coteNul), type: 'nul' },
+    { label: '2', cote: Number(p.coteExterieur), type: 'ext' },
+  ];
+}
 
 const LARGEUR_CARTE = 272;   // carte d'un match dans le carrousel
 const ECART_CARTES = 14;
@@ -116,7 +120,8 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
   const { t } = useTranslation();
   const miseMax = Math.max(MISE_MIN, Math.min(solde, MISE_MAX));
   const miseActuelle = Math.min(mise ?? MISE_DEFAUT, miseMax);
-  const coteChoisie = COTES.find(c => c.type === selection);
+  const cotes = cotesDuMatch(p);
+  const coteChoisie = cotes?.find(c => c.type === selection);
   const gain = coteChoisie ? Math.floor(miseActuelle * coteChoisie.cote) : null;
   const pasAssez = solde < MISE_MIN;
   const nomChoix = selection === 'dom' ? p.equipeDomicile?.nom : selection === 'ext' ? p.equipeExterieur?.nom : t('jouer.matchNul');
@@ -151,9 +156,14 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
         </div>
       </Link>
 
-      {/* Cotes 1 / X / 2 */}
+      {/* Cotes 1 / X / 2 (ou message si l'API n'en donne pas encore) */}
+      {!cotes ? (
+        <div style={{ margin: '0 12px 12px', padding: '12px 8px', borderRadius: '10px', backgroundColor: CLAIR.tuile, textAlign: 'center', fontSize: '12px', fontWeight: 700, color: CLAIR.doux, lineHeight: 1.35 }}>
+          {p.equipeDomicile?.division === 1 ? t('jouer.pasDeCotesEliteTwo') : t('jouer.cotesBientot')}
+        </div>
+      ) : (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', padding: '0 12px 12px' }}>
-        {COTES.map(c => {
+        {cotes.map(c => {
           const actif = selection === c.type;
           return (
             <button key={c.type} onClick={() => onSelection(c.type)} aria-pressed={actif}
@@ -172,9 +182,10 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
           );
         })}
       </div>
+      )}
 
       {/* Mise + validation (seulement quand une cote est choisie) */}
-      {selection && (
+      {selection && cotes && (
         <div style={{ padding: '12px', borderTop: `1px solid ${CLAIR.bord}`, backgroundColor: '#fff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {pasAssez ? (
             <p style={{ fontSize: '13px', color: theme.red, fontWeight: 600 }}>{t('jouer.soldeInsuffisant', { n: MISE_MIN })}</p>

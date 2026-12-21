@@ -55,6 +55,18 @@ namespace F237.API.Controllers
             return resultat.Erreur == null ? Ok(resultat) : StatusCode(207, resultat);
         }
 
+        // POST /api/sync/cotes?league=411&season=2027
+        // Met à jour les cotes 1 / X / 2 des matchs à venir (moyenne des bookmakers).
+        // Seule l'Elite One a des cotes dans l'API. Fait aussi automatiquement toutes les 6 h.
+        [HttpPost("cotes")]
+        public async Task<IActionResult> SyncCotes([FromQuery] int league, [FromQuery] int season)
+        {
+            if (league != ELITE_ONE_ID)
+                return BadRequest($"API-Football ne donne des cotes que pour l'Elite One ({ELITE_ONE_ID}).");
+            var nb = await _apiFootballService.SyncCotesAsync(league, season);
+            return Ok(new { matchsMisAJour = nb });
+        }
+
         // PUT /api/sync/match/1645866/heure   corps : { "heure": "2026-11-04T15:30:00+01:00" }
         // Corrige l'heure d'un match quand l'API a une heure provisoire fausse.
         // L'heure peut être donnée avec n'importe quel fuseau (+01:00 = heure du Cameroun).

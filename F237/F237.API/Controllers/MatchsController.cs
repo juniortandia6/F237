@@ -33,6 +33,10 @@ namespace F237.API.Controllers
             SaisonId = m.SaisonId,
             HeureManuelle = m.HeureManuelle,
             ScoreVerrouille = m.ScoreVerrouille,
+            CoteDomicile = m.CoteDomicile,
+            CoteNul = m.CoteNul,
+            CoteExterieur = m.CoteExterieur,
+            CotesMajLe = m.CotesMajLe,
             EquipeDomicile = m.EquipeDomicile == null ? null : new EquipeSimpleDto
             {
                 Id = m.EquipeDomicile.Id,

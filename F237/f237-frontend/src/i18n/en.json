@@ -430,7 +430,9 @@
     "tout": "All",
     "match": "Match",
     "voirMatch": "See the match",
-    "cotesIndicatives": "Indicative odds: real betting is coming soon."
+    "cotesIndicatives": "Average bookmaker odds (API-Football), updated every 6 hours. Points are fictitious.",
+    "cotesBientot": "Odds coming soon",
+    "pasDeCotesEliteTwo": "No odds for Elite Two yet"
   },
   "auth": {
     "email": "Email",

@@ -15,6 +15,10 @@
         public bool HeureManuelle { get; set; }          // heure corrigée à la main par l'admin
         public bool ScoreVerrouille { get; set; }        // score corrigé à la main : l'API ne le change plus
         public int? MinuteLive { get; set; }
+        public decimal? CoteDomicile { get; set; }       // cotes 1 / X / 2 (null = pas encore de cotes)
+        public decimal? CoteNul { get; set; }
+        public decimal? CoteExterieur { get; set; }
+        public DateTime? CotesMajLe { get; set; }
         public EquipeSimpleDto? EquipeDomicile { get; set; }
         public EquipeSimpleDto? EquipeExterieur { get; set; }
         public List<ButDto> Buts { get; set; } = new List<ButDto>();
