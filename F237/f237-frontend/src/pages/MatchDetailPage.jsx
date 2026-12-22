@@ -514,7 +514,7 @@ function InfosMatch({ m, saison }) {
   const journee = journeeDe(m);
   const stade = stadeDe(m);
   const lignes = [
-    [Trophy, t('matchDetail.infos.competition'), saison ? `MTN ${saison.label}` : '—'],
+    [Trophy, t('matchDetail.infos.competition'), saison ? saison.nom : '—'],
     [CalendarDays, t('matchDetail.infos.saison'), saison ? libelleSaison(saison.annee) : '—'],
     journee && [Hash, t('matchDetail.infos.journee'), journee],
     [CalendarDays, t('matchDetail.infos.date'), dateLongue(m.dateMatch), true],
@@ -665,7 +665,7 @@ function MatchDetailPage() {
           {/* Compétition + date / stade */}
           <div style={{ textAlign: 'center', marginBottom: '28px' }}>
             <div style={{ color: '#fff', fontSize: '14px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase' }}>
-              {journee ? `${t('matchs.journee', { n: journee })} · ` : ''}{saison ? `MTN ${saison.label}` : t('matchDetail.match')}
+              {journee ? `${t('matchs.journee', { n: journee })} · ` : ''}{saison ? saison.nom : t('matchDetail.match')}
             </div>
             <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', marginTop: '4px', textTransform: 'capitalize' }}>
               {dateLongue(m.dateMatch)}{stade ? ` · ${stade}` : ''}

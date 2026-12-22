@@ -41,6 +41,9 @@ namespace F237.BLL.Services.Implementations
         {
             var matchs = (await _matchRepository.GetMatchsParSaisonAsync(saisonId)).ToList();
 
+            // Super Coupe (division 2, un seul match par saison) : pas de classement
+            if (matchs.Any(m => m.Saison != null && (int)m.Saison.Division == 2) || matchs.Count == 1) return;
+
             // Toutes les équipes de la saison (calendrier), même celles qui n'ont pas encore joué
             var stats = new Dictionary<int, Classement>();
             var noms = new Dictionary<int, string>();

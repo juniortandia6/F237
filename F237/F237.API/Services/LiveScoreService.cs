@@ -15,7 +15,7 @@ namespace F237.API.Services
     /// <summary>
     /// Service en arrière-plan pour les scores en direct (Elite One + Elite Two).
     /// À chaque tour :
-    ///   1. Demande à API-Football les matchs en cours : /fixtures?live=411-813
+    ///   1. Demande à API-Football les matchs en cours : /fixtures?live=411-813-1166
     ///      (pas de saison dans la requête : ça marche quelle que soit la saison en cours)
     ///   2. Met à jour score, statut et minute en base
     ///   3. Pour les matchs qui ne sont plus "live" depuis le tour précédent (match terminé,
@@ -37,7 +37,7 @@ namespace F237.API.Services
         private readonly TimeSpan _intervalLive = TimeSpan.FromSeconds(30);  // pendant les matchs
         private readonly TimeSpan _intervalIdle = TimeSpan.FromMinutes(2);   // aucun match en cours
 
-        private const string LIGUES = "411-813"; // Elite One - Elite Two
+        private const string LIGUES = "411-813-1166"; // Elite One - Elite Two - Super Coupe
 
         // Matchs (id API) en cours au tour précédent
         private HashSet<int> _enCoursPrecedent = new();

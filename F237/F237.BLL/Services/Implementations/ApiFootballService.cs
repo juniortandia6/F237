@@ -145,8 +145,26 @@ namespace F237.BLL.Services.Implementations
             _ => StatutMatchEnum.Planifié
         };
 
-        private static DivisionEnum DivisionDe(int leagueId) =>
-            leagueId == 411 ? DivisionEnum.EliteOne : DivisionEnum.EliteTwo;
+        // Super Coupe du Cameroun (1 match par an : champion contre vainqueur de la Coupe).
+        // Ses saisons ont la "division" 2 : ce n'est pas un championnat (pas de classement,
+        // et ses clubs gardent leur vraie division).
+        public const int SUPER_COUPE_ID = 1166;
+        public const DivisionEnum DIVISION_SUPER_COUPE = (DivisionEnum)2;
+
+        private static DivisionEnum DivisionDe(int leagueId) => leagueId switch
+        {
+            411 => DivisionEnum.EliteOne,
+            SUPER_COUPE_ID => DIVISION_SUPER_COUPE,
+            _ => DivisionEnum.EliteTwo,
+        };
+
+        /// <summary>Ligue de l'API d'une saison F237 (division 0 = 411, 1 = 813, 2 = 1166).</summary>
+        public static int LigueDe(DivisionEnum division) => (int)division switch
+        {
+            0 => 411,
+            2 => SUPER_COUPE_ID,
+            _ => 813,
+        };
 
         /// <summary>Ligues dont le classement est toujours recalculé depuis nos matchs (Elite Two).</summary>
         public static bool ClassementCalculeDepuisNosMatchs(int leagueId) => DivisionDe(leagueId) == DivisionEnum.EliteTwo;
@@ -608,6 +626,7 @@ namespace F237.BLL.Services.Implementations
 
                 // 2. Saison dans F237Db (créée si elle n'existe pas)
                 var division = DivisionDe(leagueId);
+                var estCoupe = leagueId == SUPER_COUPE_ID;
                 var entiteSaison = await _context.Saisons
                     .FirstOrDefaultAsync(s => s.Annee == saison && s.Division == division);
 
@@ -615,11 +634,23 @@ namespace F237.BLL.Services.Implementations
                     ? $"{dateFin.Year}"
                     : $"{dateDebut.Year}-{dateFin.Year % 100:00}";
 
+                // Super Coupe : nommée d'après la saison qu'elle ouvre (= season API + 1).
+                // Ex. season 2025 (fév. 2026) -> « Super Coupe 2026 » ; season 2026 (déc. 2026) -> « Super Coupe 2026-27 ».
+                if (estCoupe)
+                {
+                    var championnat = await _context.Saisons.AsNoTracking()
+                        .FirstOrDefaultAsync(s => s.Division == DivisionEnum.EliteOne && s.Annee == saison + 1);
+                    if (championnat != null)
+                        libelle = championnat.DateDebut.Year == championnat.DateFin.Year
+                            ? $"{championnat.DateFin.Year}"
+                            : $"{championnat.DateDebut.Year}-{championnat.DateFin.Year % 100:00}";
+                }
+
                 if (entiteSaison == null)
                 {
                     entiteSaison = new Saison
                     {
-                        Nom = $"MTN {nomLigue} {libelle}",
+                        Nom = estCoupe ? $"Super Coupe {libelle}" : $"MTN {nomLigue} {libelle}",
                         Annee = saison,
                         Division = division,
                         DateDebut = dateDebut,
@@ -650,7 +681,8 @@ namespace F237.BLL.Services.Implementations
                         Nom = t.GetProperty("name").GetString() ?? string.Empty,
                         Pays = t.GetProperty("country").GetString() ?? string.Empty,
                         LogoUrl = t.GetProperty("logo").GetString(),
-                        Division = division,
+                        // Club inconnu venu de la Super Coupe : rangé en Elite One par défaut (à corriger dans l'admin si besoin)
+                        Division = estCoupe ? DivisionEnum.EliteOne : division,
                         EstActive = false // club d'une ancienne saison, pas forcément encore en championnat
                     });
                     idsExistants.Add(apiId);
@@ -665,7 +697,8 @@ namespace F237.BLL.Services.Implementations
 
                 // 4 bis. Saison la plus récente de cette ligue : ses clubs SONT les clubs actuels de la division.
                 //        On aligne leur division et on les réactive (promus, relégués, clubs créés inactifs).
-                var estPlusRecente = !await _context.Saisons.AnyAsync(s => s.Division == division && s.Annee > saison);
+                //        (Pas pour la Super Coupe : ses deux clubs gardent leur division.)
+                var estPlusRecente = !estCoupe && !await _context.Saisons.AnyAsync(s => s.Division == division && s.Annee > saison);
                 if (estPlusRecente)
                 {
                     var idsClubs = await _context.Matchs.Where(m => m.SaisonId == entiteSaison.Id).Select(m => m.EquipeDomicileId)
@@ -686,7 +719,12 @@ namespace F237.BLL.Services.Implementations
                 //    Elite Two : calculé depuis NOS matchs (scores corrigés à la main compris) par l'appelant,
                 //    le classement de l'API n'est pas fiable pour cette ligue. Aucune requête.
                 //    Elite One : classement de l'API (1 requête).
-                if (ClassementCalculeDepuisNosMatchs(leagueId))
+                //    Super Coupe : un seul match, pas de classement.
+                if (estCoupe)
+                {
+                    // rien
+                }
+                else if (ClassementCalculeDepuisNosMatchs(leagueId))
                 {
                     resultat.ClassementCalcule = true;
                 }

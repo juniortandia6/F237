@@ -13,6 +13,7 @@ namespace F237.API.Controllers
         private readonly IClassementService _classementService;
         private const int ELITE_ONE_ID = 411;
         private const int ELITE_TWO_ID = 813;
+        private const int SUPER_COUPE_ID = 1166;
         private const int SAISON = 2026;
         private const int ELITE_ONE_SAISONID = 3;
         private const int ELITE_TWO_SAISONID = 4;
@@ -39,13 +40,14 @@ namespace F237.API.Controllers
         }
 
         // POST /api/sync/saison?league=411&season=2022
+        // Super Coupe : league=1166 (season 2026 = match du 11 déc. 2026, season 2025 = match de fév. 2026)
         // Importe une saison complète (saison, équipes, matchs, classement, buts).
         // Relançable sans risque : reprend là où il s'est arrêté.
         [HttpPost("saison")]
         public async Task<IActionResult> ImporterSaison([FromQuery] int league, [FromQuery] int season)
         {
-            if (league != ELITE_ONE_ID && league != ELITE_TWO_ID)
-                return BadRequest($"Ligue inconnue : utilise {ELITE_ONE_ID} (Elite One) ou {ELITE_TWO_ID} (Elite Two).");
+            if (league != ELITE_ONE_ID && league != ELITE_TWO_ID && league != SUPER_COUPE_ID)
+                return BadRequest($"Ligue inconnue : utilise {ELITE_ONE_ID} (Elite One), {ELITE_TWO_ID} (Elite Two) ou {SUPER_COUPE_ID} (Super Coupe).");
 
             var resultat = await _apiFootballService.ImporterSaisonAsync(league, season);
             // Classement calculé depuis nos matchs : toujours pour l'Elite Two, et pour l'Elite One

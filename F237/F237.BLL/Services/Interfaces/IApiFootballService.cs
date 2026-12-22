@@ -66,7 +66,8 @@ namespace F237.BLL.Services.Interfaces
         public bool ClassementCalcule { get; set; }
 
         /// <summary>Faut-il recalculer le classement depuis nos matchs après cet import ?</summary>
-        public bool DoitRecalculerClassement => SaisonId != 0 && (ClassementCalcule || ScoresManuelsGardes > 0);
+        // Jamais pour la Super Coupe (1166) : pas de classement
+        public bool DoitRecalculerClassement => SaisonId != 0 && LeagueId != 1166 && (ClassementCalcule || ScoresManuelsGardes > 0);
 
         /// <summary>False si l'API ne fournit pas les buteurs de cette ligue (ex. Elite Two) : étape des buts sautée.</summary>
         public bool ButsFournis { get; set; } = true;

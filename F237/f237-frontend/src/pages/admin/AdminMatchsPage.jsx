@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, ChevronRight, Clock } from 'lucide-react';
 import { adminService, dateApi } from '../../services/adminService';
-import { SAISONS_DB, SAISON_EN_COURS, COMPETITIONS, libelleSaison } from '../../data/saisons';
+import { SAISONS_DB, SAISON_EN_COURS, TOUTES_COMPETITIONS, libelleSaison, nomCompetition } from '../../data/saisons';
 import { etatMatch } from '../../data/statutMatch';
 import { locale } from '../../i18n';
 import { problemesMatch } from './analyseMatch';
@@ -68,7 +68,7 @@ function LigneMatch({ m }) {
 export default function AdminMatchsPage() {
   const [params, setParams] = useSearchParams();
   const annee = Number(params.get('annee')) || SAISON_EN_COURS;
-  const comp = params.get('comp') === 'two' ? 'two' : 'one';
+  const comp = TOUTES_COMPETITIONS.some(c => c.cle === params.get('comp')) ? params.get('comp') : 'one';
   const filtre = FILTRES.some(f => f.cle === params.get('filtre')) ? params.get('filtre') : 'aCorriger';
   const saisonId = SAISONS_DB[annee]?.[comp] ?? null;
 
@@ -124,7 +124,7 @@ export default function AdminMatchsPage() {
           {ANNEES.map(a => <option key={a} value={a}>Saison {libelleSaison(a)}</option>)}
         </select>
         <select value={comp} onChange={e => changer('comp', e.target.value)} style={SELECT}>
-          {COMPETITIONS.filter(c => SAISONS_DB[annee]?.[c.cle] != null).map(c => <option key={c.cle} value={c.cle}>MTN {c.label}</option>)}
+          {TOUTES_COMPETITIONS.filter(c => SAISONS_DB[annee]?.[c.cle] != null).map(c => <option key={c.cle} value={c.cle}>{nomCompetition(c.cle)}</option>)}
         </select>
         <div style={{ display: 'inline-flex', padding: '4px', borderRadius: '999px', backgroundColor: CLAIR.carte, border: `1px solid ${CLAIR.bord}` }}>
           {FILTRES.map(f => (

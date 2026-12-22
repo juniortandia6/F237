@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight, EyeOff, Radio, CalendarClock } from 'lucide-
 import { matchService } from '../services/matchService';
 import LogoCompetition from '../components/LogoCompetition';
 import { SqueletteCarteMatch, SqueletteDate, ZoneChargement } from '../components/Squelette';
-import { COMPETITIONS, ANNEE_ACTUELLE, SAISONS_DB, libelleSaison } from '../data/saisons';
+import { COMPETITIONS, COUPES, TOUTES_COMPETITIONS, ANNEE_ACTUELLE, SAISONS_DB, libelleSaison, nomCompetition } from '../data/saisons';
 import SelecteurSaison from '../components/SelecteurSaison';
 import { useLiveScores } from '../hooks/useLiveScores';
 import theme from '../theme';
@@ -359,7 +359,10 @@ const MatchsPage = () => {
     return SAISONS_DB[a] ? a : ANNEE_ACTUELLE;
   });
   const dateVoulueRef = useRef(parametres.get('date')); // jour à rouvrir au chargement (une seule fois)
-  const [comp, setComp] = useState(parametres.get('comp') === 'two' ? 'two' : 'one');
+  const [comp, setComp] = useState(() => {
+    const c = parametres.get('comp');
+    return TOUTES_COMPETITIONS.some(x => x.cle === c) ? c : 'one';
+  });
   const saisonId = SAISONS_DB[annee]?.[comp] ?? null; // null = pas encore de données
   const [dateSelectionnee, setDateSelectionnee] = useState(null);
   const [masquerScores, setMasquerScores] = useState(false);
@@ -395,7 +398,7 @@ const MatchsPage = () => {
     setLoading(nouvelId != null);
     dateVoulueRef.current = null; // nouvelle compétition / saison : jour par défaut
     majAdresse({
-      comp: nouvelleComp === 'two' ? 'two' : null,
+      comp: nouvelleComp === 'one' ? null : nouvelleComp,
       saison: nouvelleAnnee === ANNEE_ACTUELLE ? null : nouvelleAnnee,
       date: null,
     });
@@ -451,7 +454,9 @@ const MatchsPage = () => {
     ? matchsAJour.filter(m => m.statut === 1)
     : (parJour.get(dateSelectionnee) ?? []);
 
-  const competition = COMPETITIONS.find(c => c.cle === comp)?.label ?? '';
+  const competition = TOUTES_COMPETITIONS.find(c => c.cle === comp)?.label ?? '';
+  // Onglets : les championnats toujours, les coupes seulement si la saison choisie en a une
+  const onglets = [...COMPETITIONS, ...COUPES.filter(c => SAISONS_DB[annee]?.[c.cle] != null || c.cle === comp)];
   const pasDeDonnees = saisonId == null;
 
   // Amène la date sélectionnée au centre du calendrier
@@ -490,7 +495,7 @@ const MatchsPage = () => {
 
             {/* Téléphone : le sélecteur prend toute la largeur, deux moitiés égales */}
             <div style={{ display: 'flex', width: mobile ? '100%' : 'auto', padding: '4px', borderRadius: '999px', backgroundColor: 'rgba(0,0,0,0.28)', border: '1px solid rgba(255,255,255,0.12)' }}>
-              {COMPETITIONS.map(c => {
+              {onglets.map(c => {
                 const actif = c.cle === comp;
                 return (
                   <button key={c.cle}
@@ -505,7 +510,7 @@ const MatchsPage = () => {
                       transition: 'all 0.2s ease',
                     }}>
                     <LogoCompetition cle={c.cle} size={mobile ? 22 : 26} />
-                    MTN {c.label}
+                    {mobile && onglets.length > 2 ? c.label : nomCompetition(c.cle)}
                   </button>
                 );
               })}

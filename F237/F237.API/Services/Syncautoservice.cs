@@ -103,8 +103,8 @@ namespace F237.API.Services
             var saison = await context.Saisons.FirstOrDefaultAsync(s => s.Id == saisonId, ct);
             if (saison == null) return;
 
-            // Division 0 = Elite One (411), 1 = Elite Two (813) ; Annee = paramètre "season" de l'API
-            var leagueId = (int)saison.Division == 0 ? 411 : 813;
+            // Division 0 = Elite One (411), 1 = Elite Two (813), 2 = Super Coupe (1166) ; Annee = paramètre "season" de l'API
+            var leagueId = F237.BLL.Services.Implementations.ApiFootballService.LigueDe(saison.Division);
             var resultat = await api.ImporterSaisonAsync(leagueId, saison.Annee);
 
             // Classement calculé depuis nos matchs : toujours pour l'Elite Two, et pour l'Elite One
