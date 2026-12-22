@@ -397,13 +397,13 @@
         "titre": "Grimpe au classement",
         "texte": "Défie tes amis et les autres fans."
       },
-      "fcfa": {
-        "titre": "Convertis en FCFA",
-        "texte": "Retire tes gains via Mobile Money."
+      "gratuit": {
+        "titre": "100 % gratuit",
+        "texte": "Points fictifs : aucun argent réel n'est en jeu."
       }
     },
     "slogan": "Pronostique, gagne, grimpe",
-    "intro": "Parie tes points sur les matchs de la MTN Elite One et de la MTN Elite Two, affronte tes amis et convertis tes gains en FCFA.",
+    "intro": "Parie tes points sur les matchs de la MTN Elite One et de la MTN Elite Two, affronte tes amis et grimpe au classement. C'est gratuit : les points sont fictifs.",
     "inscrire": "S'inscrire gratuitement",
     "connecter": "Se connecter",
     "moi": "Moi",
@@ -411,7 +411,7 @@
     "rangAmis": "Rang entre amis",
     "tauxReussite": "Taux de réussite",
     "salut": "Salut {{prenom}} !",
-    "sousTitre": "Parie sur les matchs, grimpe au classement de tes amis et convertis tes points.",
+    "sousTitre": "Parie sur les matchs et grimpe au classement de tes amis.",
     "parisDispo": "Paris disponibles",
     "chargement": "Chargement des matchs...",
     "aucunAVenir": "Aucun match à venir pour le moment",
@@ -420,10 +420,6 @@
     "mesAmis": "Mes amis",
     "toi": "toi",
     "inviter": "Inviter un ami",
-    "convertir": "Convertir mes points",
-    "taux": "1 000 points = 500 FCFA · via Mobile Money",
-    "fcfaDispo": "FCFA disponibles",
-    "retrait": "Demander un retrait",
     "prochaineJournee": "Prochaine journée",
     "journeeSuivante": "Journée suivante",
     "deuxJournees": "Les 2 prochaines journées",
@@ -432,7 +428,12 @@
     "voirMatch": "Voir le match",
     "cotesIndicatives": "Cotes moyennes des bookmakers (API-Football), mises à jour toutes les 6 h. Les points restent fictifs.",
     "cotesBientot": "Cotes bientôt disponibles",
-    "pasDeCotesEliteTwo": "Pas encore de cotes pour l'Elite Two"
+    "pasDeCotesEliteTwo": "Pas encore de cotes pour l'Elite Two",
+    "pointsFictifs": {
+      "titre": "Points 100 % fictifs",
+      "texte": "Tes points F237 sont gratuits et servent uniquement au jeu et au classement. Ils n'ont aucune valeur en argent : ils ne s'achètent pas, ne se vendent pas et ne se retirent pas.",
+      "lien": "Lire les conditions d'utilisation"
+    }
   },
   "auth": {
     "email": "Email",

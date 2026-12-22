@@ -8,12 +8,13 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../i18n';
-import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, Smartphone, ArrowRight, CalendarDays, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, ShieldCheck, ArrowRight, CalendarDays, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { matchService } from '../services/matchService';
 import { COMPETITIONS, SAISONS_DB, ANNEE_ACTUELLE } from '../data/saisons';
 import theme from '../theme';
 import { useEcranMobile } from '../hooks/useEcranMobile';
+import CartePointsFictifs from '../components/CartePointsFictifs';
 
 // ── Couleurs de la zone claire (mêmes que les autres pages) ─────────────
 const CLAIR = {
@@ -300,7 +301,7 @@ const AVANTAGES = [
   { icone: Gift, cle: 'points' },
   { icone: Target, cle: 'parie' },
   { icone: Trophy, cle: 'grimpe' },
-  { icone: Smartphone, cle: 'fcfa' },
+  { icone: ShieldCheck, cle: 'gratuit' },
 ];
 
 function Presentation() {
@@ -420,7 +421,6 @@ const JouerPage = () => {
     { nom: 'Patrice D.', pts: 980, initiales: 'PD', couleur: '#1a3a7a' },
   ].sort((a, b) => b.pts - a.pts);
   const monRang = amis.findIndex(a => a.isMoi) + 1;
-  const fcfa = Math.floor(solde / 1000) * 500;
 
   const stats = [
     { icone: Coins, label: t('jouer.mesPoints'), valeur: solde.toLocaleString(locale()), couleur: theme.yellow, texteIcone: '#3a2c00' },
@@ -564,27 +564,8 @@ const JouerPage = () => {
                 </div>
               </div>
 
-              {/* Conversion en FCFA */}
-              <div style={{ borderRadius: '16px', overflow: 'hidden', background: 'linear-gradient(135deg, #fff8d6, #fdf0b0)', border: '1px solid #f1e2a6' }}>
-                <div style={{ padding: '18px 20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#6b5510', letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: '4px' }}>
-                    <Smartphone size={16} /> {t('jouer.convertir')}
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#8a7330', marginBottom: '12px' }}>{t('jouer.taux')}</p>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '16px' }}>
-                    <span style={{ fontFamily: CHIFFRES, fontSize: '44px', fontWeight: 800, color: '#2b2205', lineHeight: 1 }}>{fcfa.toLocaleString(locale())}</span>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#6b5510' }}>{t('jouer.fcfaDispo')}</span>
-                  </div>
-                  <button disabled={fcfa === 0} className="transition-all hover:brightness-125"
-                    style={{
-                      width: '100%', padding: '12px', borderRadius: '999px', border: 'none',
-                      cursor: fcfa === 0 ? 'not-allowed' : 'pointer', opacity: fcfa === 0 ? 0.5 : 1,
-                      backgroundColor: '#141414', color: '#fff', fontWeight: 800, fontSize: '15px',
-                    }}>
-                    {t('jouer.retrait')}
-                  </button>
-                </div>
-              </div>
+              {/* Rappel : points fictifs (aucun argent réel) */}
+              <CartePointsFictifs />
             </aside>
           </div>
         </div>

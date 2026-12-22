@@ -1,19 +1,20 @@
 // f237-frontend/src/pages/ProfilPage.jsx
 // Profil du membre, dans le style des autres pages :
 // - bande sombre : avatar, nom, email, date d'inscription + 4 statistiques
-// - zone claire : historique des paris + colonne (conversion FCFA, accès rapides)
+// - zone claire : historique des paris + colonne (rappel points fictifs, accès rapides)
 
 import { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Trophy, TrendingUp, Calendar, Mail, LogOut, Coins, Target, Smartphone,
+  Trophy, TrendingUp, Calendar, Mail, LogOut, Coins, Target,
   Loader2, AlertCircle, ArrowRight, Dices, CalendarDays, ListChecks,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
 import { locale } from '../i18n';
 import theme from '../theme';
+import CartePointsFictifs from '../components/CartePointsFictifs';
 
 // ── Couleurs de la zone claire (mêmes que les autres pages) ─────────────
 const CLAIR = {
@@ -116,7 +117,6 @@ function ProfilPage() {
 
   const profil = etat.profil;
   const solde = profil.soldePoints ?? 0;
-  const fcfa = Math.floor(solde / 1000) * 500;
   const nbParis = profil.nbParis ?? 0;
   const initiales = `${profil.prenom?.[0] ?? ''}${profil.nom?.[0] ?? ''}`.toUpperCase();
   const depuis = profil.dateInscription
@@ -241,27 +241,8 @@ function ProfilPage() {
 
             {/* Colonne de droite */}
             <aside style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Conversion en FCFA (même carte que sur Fantasy) */}
-              <div style={{ borderRadius: '16px', overflow: 'hidden', background: 'linear-gradient(135deg, #fff8d6, #fdf0b0)', border: '1px solid #f1e2a6' }}>
-                <div style={{ padding: '18px 20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#6b5510', letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: '4px' }}>
-                    <Smartphone size={16} /> {t('jouer.convertir')}
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#8a7330', marginBottom: '12px' }}>{t('jouer.taux')}</p>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '16px' }}>
-                    <span style={{ fontFamily: CHIFFRES, fontSize: '44px', fontWeight: 800, color: '#2b2205', lineHeight: 1 }}>{fcfa.toLocaleString(locale())}</span>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#6b5510' }}>{t('jouer.fcfaDispo')}</span>
-                  </div>
-                  <button disabled={fcfa === 0} className="transition-all hover:brightness-125"
-                    style={{
-                      width: '100%', padding: '12px', borderRadius: '999px', border: 'none',
-                      cursor: fcfa === 0 ? 'not-allowed' : 'pointer', opacity: fcfa === 0 ? 0.5 : 1,
-                      backgroundColor: '#141414', color: '#fff', fontWeight: 800, fontSize: '15px',
-                    }}>
-                    {t('jouer.retrait')}
-                  </button>
-                </div>
-              </div>
+              {/* Rappel : points fictifs (même carte que sur Fantasy) */}
+              <CartePointsFictifs />
 
               {/* Accès rapides */}
               <Carte titre={t('profil.accesRapides')}>

@@ -397,13 +397,13 @@
         "titre": "Climb the leaderboard",
         "texte": "Challenge your friends and other fans."
       },
-      "fcfa": {
-        "titre": "Convert to FCFA",
-        "texte": "Cash out your winnings via Mobile Money."
+      "gratuit": {
+        "titre": "100% free",
+        "texte": "Fictitious points: no real money is involved."
       }
     },
     "slogan": "Predict, win, climb",
-    "intro": "Bet your points on MTN Elite One and MTN Elite Two matches, take on your friends and convert your winnings into FCFA.",
+    "intro": "Bet your points on MTN Elite One and MTN Elite Two matches, take on your friends and climb the leaderboard. It's free: points are fictitious.",
     "inscrire": "Sign up for free",
     "connecter": "Log in",
     "moi": "Me",
@@ -411,7 +411,7 @@
     "rangAmis": "Rank among friends",
     "tauxReussite": "Success rate",
     "salut": "Hi {{prenom}}!",
-    "sousTitre": "Bet on matches, climb your friends' leaderboard and convert your points.",
+    "sousTitre": "Bet on matches and climb your friends' leaderboard.",
     "parisDispo": "Available bets",
     "chargement": "Loading matches...",
     "aucunAVenir": "No upcoming matches right now",
@@ -420,10 +420,6 @@
     "mesAmis": "My friends",
     "toi": "you",
     "inviter": "Invite a friend",
-    "convertir": "Convert my points",
-    "taux": "1,000 points = 500 FCFA · via Mobile Money",
-    "fcfaDispo": "FCFA available",
-    "retrait": "Request a withdrawal",
     "prochaineJournee": "Next matchday",
     "journeeSuivante": "Following matchday",
     "deuxJournees": "Next 2 matchdays",
@@ -432,7 +428,12 @@
     "voirMatch": "See the match",
     "cotesIndicatives": "Average bookmaker odds (API-Football), updated every 6 hours. Points are fictitious.",
     "cotesBientot": "Odds coming soon",
-    "pasDeCotesEliteTwo": "No odds for Elite Two yet"
+    "pasDeCotesEliteTwo": "No odds for Elite Two yet",
+    "pointsFictifs": {
+      "titre": "100% fictitious points",
+      "texte": "Your F237 points are free and only used for the game and the leaderboard. They have no cash value: they cannot be bought, sold or withdrawn.",
+      "lien": "Read the terms of use"
+    }
   },
   "auth": {
     "email": "Email",
