@@ -29,12 +29,15 @@ namespace F237.Domain.Entities
         // Numéro de journée (API : league.round, "Regular Season - 3" -> 3). Null si inconnu.
         public int? Journee { get; set; }
 
-        // Cotes 1 / X / 2 (API : /odds, pari "Match Winner") = moyenne des bookmakers.
-        // Null tant que l'API n'en donne pas (Elite Two, ou match encore trop loin).
-        // On garde les dernières reçues : l'API les efface quelques jours après le match.
+        // Cotes 1 / X / 2. Deux sources possibles :
+        //  - bookmakers (API : /odds, pari "Match Winner", moyenne) : CotesEstimees = false.
+        //    L'API ne les donne que 1 à 7 jours avant le match ; on garde les dernières reçues.
+        //  - calculées par F237 (EstimateurCotes) quand l'API n'en a pas : CotesEstimees = true.
+        //    Les vraies cotes remplacent toujours les cotes calculées, jamais l'inverse.
         public decimal? CoteDomicile { get; set; }
         public decimal? CoteNul { get; set; }
         public decimal? CoteExterieur { get; set; }
+        public bool CotesEstimees { get; set; } = false;
         public DateTime? CotesMajLe { get; set; }   // UTC
 
         // Navigation

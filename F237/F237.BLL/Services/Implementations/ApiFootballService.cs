@@ -860,44 +860,117 @@ namespace F237.BLL.Services.Implementations
         private const int PARI_VAINQUEUR = 1;   // "Match Winner" : Home / Draw / Away
         private const int PAGES_COTES_MAX = 10; // sécurité (une page = 10 matchs)
 
+        // Cotes de tous les matchs à venir d'une ligue :
+        //  1. vraies cotes des bookmakers (API /odds) pour les matchs qui en ont ;
+        //  2. cotes calculées par F237 (EstimateurCotes) pour tous les autres.
+        // Renvoie le nombre de matchs mis à jour (vraies cotes + cotes calculées).
         public async Task<int> SyncCotesAsync(int leagueId, int saison)
         {
-            // 1. Lecture de toutes les pages : fixture -> cotes moyennes
+            // 1. Lecture de toutes les pages : fixture -> cotes moyennes.
+            //    Si l'API échoue (quota, ligue sans cotes...), on calcule quand même nos cotes,
+            //    puis on renvoie l'erreur à l'appelant.
             var cotes = new Dictionary<int, (decimal Dom, decimal Nul, decimal Ext)>();
-            var page = 1;
-            var totalPages = 1;
-            do
+            ApiFootballException? erreurApi = null;
+            try
             {
-                var racine = await GetRacineApiAsync($"/odds?league={leagueId}&season={saison}&bet={PARI_VAINQUEUR}&page={page}");
-                if (racine.TryGetProperty("paging", out var paging) && paging.TryGetProperty("total", out var tot) && tot.ValueKind == JsonValueKind.Number)
-                    totalPages = tot.GetInt32();
-
-                foreach (var item in racine.GetProperty("response").EnumerateArray())
+                var page = 1;
+                var totalPages = 1;
+                do
                 {
-                    var fixtureId = item.GetProperty("fixture").GetProperty("id").GetInt32();
-                    var moyenne = MoyenneCotes(item);
-                    if (moyenne != null) cotes[fixtureId] = moyenne.Value;
-                }
-                page++;
-            } while (page <= totalPages && page <= PAGES_COTES_MAX);
+                    var racine = await GetRacineApiAsync($"/odds?league={leagueId}&season={saison}&bet={PARI_VAINQUEUR}&page={page}");
+                    if (racine.TryGetProperty("paging", out var paging) && paging.TryGetProperty("total", out var tot) && tot.ValueKind == JsonValueKind.Number)
+                        totalPages = tot.GetInt32();
 
-            if (cotes.Count == 0) return 0;
-
-            // 2. Mise à jour des matchs pas encore commencés (les cotes d'un match en cours ou fini ne bougent plus)
-            var ids = cotes.Keys.ToList();
-            var matchs = await _context.Matchs
-                .Where(m => ids.Contains(m.ApiFootballId) && m.Statut == StatutMatchEnum.Planifié)
-                .ToListAsync();
-            foreach (var m in matchs)
+                    foreach (var item in racine.GetProperty("response").EnumerateArray())
+                    {
+                        var fixtureId = item.GetProperty("fixture").GetProperty("id").GetInt32();
+                        var moyenne = MoyenneCotes(item);
+                        if (moyenne != null) cotes[fixtureId] = moyenne.Value;
+                    }
+                    page++;
+                } while (page <= totalPages && page <= PAGES_COTES_MAX);
+            }
+            catch (ApiFootballException ex)
             {
-                var (dom, nul, ext) = cotes[m.ApiFootballId];
-                m.CoteDomicile = dom;
-                m.CoteNul = nul;
-                m.CoteExterieur = ext;
+                erreurApi = ex;
+            }
+
+            // 2. Vraies cotes : matchs pas encore commencés (les cotes d'un match en cours ou fini ne bougent plus)
+            var misAJour = 0;
+            if (cotes.Count > 0)
+            {
+                var ids = cotes.Keys.ToList();
+                var matchs = await _context.Matchs
+                    .Where(m => ids.Contains(m.ApiFootballId) && m.Statut == StatutMatchEnum.Planifié)
+                    .ToListAsync();
+                foreach (var m in matchs)
+                {
+                    var (dom, nul, ext) = cotes[m.ApiFootballId];
+                    m.CoteDomicile = dom;
+                    m.CoteNul = nul;
+                    m.CoteExterieur = ext;
+                    m.CotesEstimees = false;
+                    m.CotesMajLe = DateTime.UtcNow;
+                }
+                await _context.SaveChangesAsync();
+                misAJour = matchs.Count;
+            }
+
+            // 3. Cotes F237 pour les matchs à venir qui n'ont pas de vraies cotes
+            misAJour += await EstimerCotesAsync(leagueId, saison);
+
+            if (erreurApi != null) throw erreurApi;
+            return misAJour;
+        }
+
+        // Au début d'une saison, trop peu de matchs joués pour juger les équipes :
+        // on complète avec les matchs de la saison précédente.
+        private const int MATCHS_JOUES_MIN_ESTIMATION = 30;
+
+        // Calcule les cotes F237 des matchs à venir d'une saison qui n'ont pas de vraies cotes.
+        // Les cotes déjà calculées sont recalculées (les résultats évoluent) ;
+        // les vraies cotes des bookmakers ne sont jamais touchées.
+        private async Task<int> EstimerCotesAsync(int leagueId, int saison)
+        {
+            var division = DivisionDe(leagueId);
+            var entiteSaison = await _context.Saisons.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Annee == saison && s.Division == division);
+            if (entiteSaison == null) return 0;
+
+            var aEstimer = await _context.Matchs
+                .Where(m => m.SaisonId == entiteSaison.Id
+                    && m.Statut == StatutMatchEnum.Planifié
+                    && (m.CoteDomicile == null || m.CotesEstimees))
+                .ToListAsync();
+            if (aEstimer.Count == 0) return 0;
+
+            // Matchs de référence : saison en cours, + saison précédente si trop peu de matchs joués
+            var reference = await _context.Matchs.AsNoTracking()
+                .Where(m => m.SaisonId == entiteSaison.Id && m.Statut == StatutMatchEnum.Terminé
+                    && m.ScoreDomicile != null && m.ScoreExterieur != null)
+                .ToListAsync();
+            if (reference.Count < MATCHS_JOUES_MIN_ESTIMATION)
+            {
+                var precedente = await _context.Saisons.AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Annee == saison - 1 && s.Division == division);
+                if (precedente != null)
+                    reference.AddRange(await _context.Matchs.AsNoTracking()
+                        .Where(m => m.SaisonId == precedente.Id && m.Statut == StatutMatchEnum.Terminé
+                            && m.ScoreDomicile != null && m.ScoreExterieur != null)
+                        .ToListAsync());
+            }
+
+            foreach (var m in aEstimer)
+            {
+                var c = EstimateurCotes.Calculer(m, reference);
+                m.CoteDomicile = c.Domicile;
+                m.CoteNul = c.Nul;
+                m.CoteExterieur = c.Exterieur;
+                m.CotesEstimees = true;
                 m.CotesMajLe = DateTime.UtcNow;
             }
             await _context.SaveChangesAsync();
-            return matchs.Count;
+            return aEstimer.Count;
         }
 
         // Moyenne des cotes Home / Draw / Away de tous les bookmakers qui donnent les trois

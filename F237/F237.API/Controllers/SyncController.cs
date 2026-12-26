@@ -1,4 +1,7 @@
 ﻿using F237.BLL.Services.Interfaces;
+using F237.DAL.Data;
+using F237.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using F237.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,14 +17,44 @@ namespace F237.API.Controllers
         private const int ELITE_ONE_ID = 411;
         private const int ELITE_TWO_ID = 813;
         private const int SUPER_COUPE_ID = 1166;
-        private const int SAISON = 2026;
-        private const int ELITE_ONE_SAISONID = 3;
-        private const int ELITE_TWO_SAISONID = 4;
+        private readonly F237DbContext _context;
 
-        public SyncController(IApiFootballService apiFootballService, IClassementService classementService)
+        public SyncController(IApiFootballService apiFootballService, IClassementService classementService, F237DbContext context)
         {
             _apiFootballService = apiFootballService;
             _classementService = classementService;
+            _context = context;
+        }
+
+        // Saison en cours d'une division = la plus récente importée dans F237Db.
+        // Plus besoin de changer l'année et les Id à la main à chaque nouvelle saison :
+        // il suffit d'importer la nouvelle saison (POST /api/sync/saison).
+        // Renvoie (Annee = season de l'API, Id = Id de la saison dans F237Db).
+        private async Task<(int Annee, int Id)> SaisonEnCoursAsync(DivisionEnum division)
+        {
+            var s = await _context.Saisons.AsNoTracking()
+                .Where(x => x.Division == division)
+                .OrderByDescending(x => x.Annee)
+                .Select(x => new { x.Annee, x.Id })
+                .FirstOrDefaultAsync();
+            if (s == null) throw new InvalidOperationException($"Aucune saison {division} dans la base : importe-la d'abord avec POST /api/sync/saison.");
+            return (s.Annee, s.Id);
+        }
+
+        private Task<(int Annee, int Id)> EliteOneAsync() => SaisonEnCoursAsync(DivisionEnum.EliteOne);
+        private Task<(int Annee, int Id)> EliteTwoAsync() => SaisonEnCoursAsync(DivisionEnum.EliteTwo);
+
+        // GET /api/sync/saisons-en-cours — pour vérifier quelles saisons les synchros utilisent
+        [HttpGet("saisons-en-cours")]
+        public async Task<IActionResult> SaisonsEnCours()
+        {
+            var one = await EliteOneAsync();
+            var two = await EliteTwoAsync();
+            return Ok(new
+            {
+                eliteOne = new { season = one.Annee, saisonId = one.Id },
+                eliteTwo = new { season = two.Annee, saisonId = two.Id },
+            });
         }
 
         [HttpGet("test")]
@@ -57,15 +90,23 @@ namespace F237.API.Controllers
             return resultat.Erreur == null ? Ok(resultat) : StatusCode(207, resultat);
         }
 
-        // POST /api/sync/cotes?league=411&season=2027
-        // Met à jour les cotes 1 / X / 2 des matchs à venir (moyenne des bookmakers).
-        // Seule l'Elite One a des cotes dans l'API. Fait aussi automatiquement toutes les 6 h.
+        // POST /api/sync/cotes?league=411&season=2027   (Elite One)
+        // POST /api/sync/cotes?league=813&season=2027   (Elite Two)
+        // Sans season : saison en cours de la ligue.
+        // Met à jour les cotes 1 / X / 2 des matchs à venir :
+        //  - vraies cotes des bookmakers quand l'API en a (surtout l'Elite One, 1 à 7 jours avant le match) ;
+        //  - sinon cotes calculées par F237 à partir des résultats (EstimateurCotes).
+        // Fait aussi automatiquement toutes les 6 h.
         [HttpPost("cotes")]
-        public async Task<IActionResult> SyncCotes([FromQuery] int league, [FromQuery] int season)
+        public async Task<IActionResult> SyncCotes([FromQuery] int league, [FromQuery] int? season)
         {
-            if (league != ELITE_ONE_ID)
-                return BadRequest($"API-Football ne donne des cotes que pour l'Elite One ({ELITE_ONE_ID}).");
-            var nb = await _apiFootballService.SyncCotesAsync(league, season);
+            if (league != ELITE_ONE_ID && league != ELITE_TWO_ID && league != SUPER_COUPE_ID)
+                return BadRequest($"Ligue inconnue : utilise {ELITE_ONE_ID} (Elite One), {ELITE_TWO_ID} (Elite Two) ou {SUPER_COUPE_ID} (Super Coupe).");
+            if (season == null && league == SUPER_COUPE_ID)
+                return BadRequest("Pour la Super Coupe, précise season.");
+            if (season == null)
+                season = (league == ELITE_ONE_ID ? await EliteOneAsync() : await EliteTwoAsync()).Annee;
+            var nb = await _apiFootballService.SyncCotesAsync(league, season.Value);
             return Ok(new { matchsMisAJour = nb });
         }
 
@@ -121,16 +162,18 @@ namespace F237.API.Controllers
         [HttpPost("equipes")]
         public async Task<IActionResult> SyncEquipes()
         {
-            await _apiFootballService.SyncEquipesAsync(ELITE_ONE_ID, SAISON);
-            await _apiFootballService.SyncEquipesAsync(ELITE_TWO_ID, SAISON);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncEquipesAsync(ELITE_ONE_ID, one.Annee);
+            await _apiFootballService.SyncEquipesAsync(ELITE_TWO_ID, two.Annee);
             return Ok("Équipes synchronisées avec succès");
         }
 
         [HttpPost("matchs")]
         public async Task<IActionResult> SyncMatchs()
         {
-            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_TWO_ID, two.Annee, two.Id);
             return Ok("Matchs synchronisés avec succès");
         }
 
@@ -145,40 +188,44 @@ namespace F237.API.Controllers
         [HttpPost("classement")]
         public async Task<IActionResult> SyncClassement()
         {
-            await _apiFootballService.SyncClassementAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncClassementAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncClassementAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncClassementAsync(ELITE_TWO_ID, two.Annee, two.Id);
             return Ok("Classement synchronisé avec succès");
         }
 
         [HttpPost("joueurs")]
         public async Task<IActionResult> SyncJoueurs()
         {
-            await _apiFootballService.SyncJoueursAsync(ELITE_ONE_ID, SAISON);
-            await _apiFootballService.SyncJoueursAsync(ELITE_TWO_ID, SAISON);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncJoueursAsync(ELITE_ONE_ID, one.Annee);
+            await _apiFootballService.SyncJoueursAsync(ELITE_TWO_ID, two.Annee);
             return Ok("Joueurs synchronisés avec succès");
         }
 
         [HttpPost("evenements")]
         public async Task<IActionResult> SyncEvenements()
         {
-            await _apiFootballService.SyncEvenementsAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncEvenementsAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncEvenementsAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncEvenementsAsync(ELITE_TWO_ID, two.Annee, two.Id);
             return Ok("Événements synchronisés avec succès");
         }
 
         [HttpPost("tout")]
         public async Task<IActionResult> SyncTout()
         {
-            await _apiFootballService.SyncEquipesAsync(ELITE_ONE_ID, SAISON);
-            await _apiFootballService.SyncEquipesAsync(ELITE_TWO_ID, SAISON);
-            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
-            await _apiFootballService.SyncClassementAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncClassementAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
-            await _apiFootballService.SyncJoueursAsync(ELITE_ONE_ID, SAISON);
-            await _apiFootballService.SyncJoueursAsync(ELITE_TWO_ID, SAISON);
-            await _apiFootballService.SyncEvenementsAsync(ELITE_ONE_ID, SAISON, ELITE_ONE_SAISONID);
-            await _apiFootballService.SyncEvenementsAsync(ELITE_TWO_ID, SAISON, ELITE_TWO_SAISONID);
+            var (one, two) = (await EliteOneAsync(), await EliteTwoAsync());
+            await _apiFootballService.SyncEquipesAsync(ELITE_ONE_ID, one.Annee);
+            await _apiFootballService.SyncEquipesAsync(ELITE_TWO_ID, two.Annee);
+            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncMatchsJourneeAsync(ELITE_TWO_ID, two.Annee, two.Id);
+            await _apiFootballService.SyncClassementAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncClassementAsync(ELITE_TWO_ID, two.Annee, two.Id);
+            await _apiFootballService.SyncJoueursAsync(ELITE_ONE_ID, one.Annee);
+            await _apiFootballService.SyncJoueursAsync(ELITE_TWO_ID, two.Annee);
+            await _apiFootballService.SyncEvenementsAsync(ELITE_ONE_ID, one.Annee, one.Id);
+            await _apiFootballService.SyncEvenementsAsync(ELITE_TWO_ID, two.Annee, two.Id);
             return Ok("Synchronisation complète effectuée avec succès");
         }
     }

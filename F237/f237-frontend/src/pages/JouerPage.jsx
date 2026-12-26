@@ -8,9 +8,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { locale } from '../i18n';
-import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, ShieldCheck, ArrowRight, CalendarDays, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Trophy, TrendingUp, Users, Plus, Loader2, Gift, Target, Coins, ShieldCheck, ArrowRight, CalendarDays, Info, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { matchService } from '../services/matchService';
+import { pariService } from '../services/pariService';
 import { COMPETITIONS, SAISONS_DB, ANNEE_ACTUELLE } from '../data/saisons';
 import theme from '../theme';
 import { useEcranMobile } from '../hooks/useEcranMobile';
@@ -93,8 +94,10 @@ function Logo({ equipe, taille = 28 }) {
       }}>{equipe?.nom?.substring(0, 2).toUpperCase()}</span>;
 }
 
-// Cotes 1 / X / 2 du match : moyenne des bookmakers, venue d'API-Football via le backend
-// (mises à jour toutes les 6 h). null = pas encore de cotes (Elite Two, ou match encore loin).
+// Cotes 1 / X / 2 du match, venues du backend (mises à jour toutes les 6 h) :
+// - p.cotesEstimees = false : moyenne des bookmakers (API-Football, 1 à 7 jours avant le match)
+// - p.cotesEstimees = true  : calculées par F237 à partir des résultats de la saison
+// null = aucune cote encore (le backend n'a pas encore tourné pour ce match).
 // type = clé de traduction jouer.cotes.<type>
 function cotesDuMatch(p) {
   if (p.coteDomicile == null || p.coteNul == null || p.coteExterieur == null) return null;
@@ -117,7 +120,7 @@ const FLECHE = (cote) => ({
 });
 
 // ── Carte d'un match : heure, équipes, cotes 1 / X / 2, puis mise quand une cote est choisie ──
-function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
+function CartePari({ p, selection, onSelection, mise, onMise, solde, monPari, onParier, envoi, erreur }) {
   const { t } = useTranslation();
   const miseMax = Math.max(MISE_MIN, Math.min(solde, MISE_MAX));
   const miseActuelle = Math.min(mise ?? MISE_DEFAUT, miseMax);
@@ -126,6 +129,8 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
   const gain = coteChoisie ? Math.floor(miseActuelle * coteChoisie.cote) : null;
   const pasAssez = solde < MISE_MIN;
   const nomChoix = selection === 'dom' ? p.equipeDomicile?.nom : selection === 'ext' ? p.equipeExterieur?.nom : t('jouer.matchNul');
+  // Pari déjà placé : l'API renvoie Pronostic = "Domicile" / "Nul" / "Extérieur"
+  const nomPari = monPari && (monPari.pronostic === 'Domicile' ? p.equipeDomicile?.nom : monPari.pronostic === 'Nul' ? t('jouer.matchNul') : p.equipeExterieur?.nom);
 
   return (
     <article style={{
@@ -157,8 +162,18 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
         </div>
       </Link>
 
-      {/* Cotes 1 / X / 2 (ou message si l'API n'en donne pas encore) */}
-      {!cotes ? (
+      {/* Pari déjà placé sur ce match : récapitulatif à la place des cotes */}
+      {monPari ? (
+        <div style={{ margin: '0 12px 12px', padding: '12px', borderRadius: '10px', backgroundColor: '#e8f3ec', border: `1px solid ${theme.green}33`, display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center', textAlign: 'center' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 800, color: CLAIR.vert }}>
+            <CheckCircle2 size={15} /> {t('jouer.pariPlace')}
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: CLAIR.texte, lineHeight: 1.35 }}>
+            {t('jouer.recapPari', { n: monPari.mise, choix: nomPari, cote: Number(monPari.cote ?? 0).toFixed(2) })}
+          </span>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: CLAIR.doux }}>{t('jouer.gainPotentiel', { n: monPari.gainPotentiel })}</span>
+        </div>
+      ) : !cotes ? (
         <div style={{ margin: '0 12px 12px', padding: '12px 8px', borderRadius: '10px', backgroundColor: CLAIR.tuile, textAlign: 'center', fontSize: '12px', fontWeight: 700, color: CLAIR.doux, lineHeight: 1.35 }}>
           {p.equipeDomicile?.division === 1 ? t('jouer.pasDeCotesEliteTwo') : t('jouer.cotesBientot')}
         </div>
@@ -185,8 +200,17 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
       </div>
       )}
 
+      {/* Source des cotes : bookmakers ou calcul F237 */}
+      {cotes && !monPari && (
+        <div title={t(p.cotesEstimees ? 'jouer.sourceCotes.f237Info' : 'jouer.sourceCotes.bookmakerInfo')}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', margin: '-4px 12px 10px', fontSize: '11px', fontWeight: 700, color: CLAIR.doux }}>
+          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: p.cotesEstimees ? theme.yellow : theme.green }} />
+          {t(p.cotesEstimees ? 'jouer.sourceCotes.f237' : 'jouer.sourceCotes.bookmaker')}
+        </div>
+      )}
+
       {/* Mise + validation (seulement quand une cote est choisie) */}
-      {selection && cotes && (
+      {selection && cotes && !monPari && (
         <div style={{ padding: '12px', borderTop: `1px solid ${CLAIR.bord}`, backgroundColor: '#fff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {pasAssez ? (
             <p style={{ fontSize: '13px', color: theme.red, fontWeight: 600 }}>{t('jouer.soldeInsuffisant', { n: MISE_MIN })}</p>
@@ -202,19 +226,22 @@ function CartePari({ p, selection, onSelection, mise, onMise, solde }) {
                 </span>
               </div>
               <button className="transition-all hover:brightness-110"
+                onClick={() => onParier(miseActuelle)} disabled={envoi}
                 style={{
-                  padding: '10px 12px', borderRadius: '12px', border: 'none', cursor: 'pointer',
+                  padding: '10px 12px', borderRadius: '12px', border: 'none', cursor: envoi ? 'wait' : 'pointer', opacity: envoi ? 0.7 : 1,
                   backgroundColor: theme.green, color: '#fff', fontSize: '13px', fontWeight: 800, lineHeight: 1.3,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px',
                   boxShadow: '0 8px 18px rgba(31,157,85,0.3)',
                 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', textAlign: 'center' }}>
-                  {t('jouer.parier', { n: miseActuelle, choix: nomChoix })} <ArrowRight size={15} style={{ flexShrink: 0 }} />
+                  {envoi ? t('jouer.envoiEnCours') : t('jouer.parier', { n: miseActuelle, choix: nomChoix })}
+                  {envoi ? <Loader2 size={15} className="animate-spin" style={{ flexShrink: 0 }} /> : <ArrowRight size={15} style={{ flexShrink: 0 }} />}
                 </span>
                 <span style={{ padding: '2px 9px', borderRadius: '999px', backgroundColor: 'rgba(255,255,255,0.2)', fontSize: '12px' }}>
                   {t('jouer.gainPotentiel', { n: gain })}
                 </span>
               </button>
+              {erreur && <p role="alert" style={{ fontSize: '12px', color: theme.red, fontWeight: 700, textAlign: 'center' }}>{erreur}</p>}
             </>
           )}
         </div>
@@ -371,7 +398,44 @@ const JouerPage = () => {
   const [programme, setProgramme] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filtre, setFiltre] = useState('tout');
-  const { user } = useAuth();
+  const { user, updateSolde } = useAuth();
+  // Mes paris : { [matchId]: pari } ; envoi = matchId en cours d'envoi ; erreurs = { [matchId]: message }
+  const [mesParis, setMesParis] = useState({});
+  const [envoi, setEnvoi] = useState(null);
+  const [erreurs, setErreurs] = useState({});
+  const connecte = !!user;
+
+  // Mes paris + mon vrai solde (celui de l'API : le solde gardé dans le navigateur peut être ancien)
+  useEffect(() => {
+    if (!connecte) return;
+    let ignore = false;
+    pariService.mesParis()
+      .then(liste => { if (!ignore) setMesParis(Object.fromEntries((liste ?? []).map(x => [x.matchId, x]))); })
+      .catch(() => {});
+    pariService.solde()
+      .then(r => { if (!ignore && r?.solde != null) updateSolde(r.solde); })
+      .catch(() => {});
+    return () => { ignore = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connecte]);
+
+  // Envoi d'un pari : la cote est relue par le serveur, on n'envoie que le choix et la mise
+  const parier = async (matchId, choix, mise) => {
+    setEnvoi(matchId);
+    setErreurs(prev => ({ ...prev, [matchId]: null }));
+    try {
+      const reponse = await pariService.placer(matchId, choix, mise);
+      const r = reponse?.pari ? reponse : reponse?.data;   // selon que api.js renvoie déjà .data ou non
+      setMesParis(prev => ({ ...prev, [matchId]: r.pari }));
+      if (r.solde != null) updateSolde(r.solde);
+      setSelectionnes(prev => ({ ...prev, [matchId]: null }));
+    } catch (err) {
+      const message = err?.response?.data?.message ?? err?.data?.message ?? err?.message;
+      setErreurs(prev => ({ ...prev, [matchId]: message || t('jouer.erreurPari') }));
+    } finally {
+      setEnvoi(null);
+    }
+  };
 
   // Vrais matchs à venir d'Elite One ET d'Elite Two (saison en cours)
   useEffect(() => {
@@ -422,10 +486,15 @@ const JouerPage = () => {
   ].sort((a, b) => b.pts - a.pts);
   const monRang = amis.findIndex(a => a.isMoi) + 1;
 
+  // Taux de réussite : paris gagnés / paris réglés (gagnés + perdus)
+  const regles = Object.values(mesParis).filter(x => x.statut === 'Gagné' || x.statut === 'Perdu');
+  const tauxReussite = regles.length === 0 ? '—'
+    : `${Math.round(100 * regles.filter(x => x.statut === 'Gagné').length / regles.length)} %`;
+
   const stats = [
     { icone: Coins, label: t('jouer.mesPoints'), valeur: solde.toLocaleString(locale()), couleur: theme.yellow, texteIcone: '#3a2c00' },
     { icone: Users, label: t('jouer.rangAmis'), valeur: `#${monRang}`, couleur: theme.greenBright, texteIcone: '#0f3d26' },
-    { icone: TrendingUp, label: t('jouer.tauxReussite'), valeur: '—', couleur: '#ff6b6f', texteIcone: '#4a0b0d' },
+    { icone: TrendingUp, label: t('jouer.tauxReussite'), valeur: tauxReussite, couleur: '#ff6b6f', texteIcone: '#4a0b0d' },
   ];
 
   return (
@@ -521,6 +590,10 @@ const JouerPage = () => {
                           onSelection={type => selectionnerCote(p.id, type)}
                           mise={mises[p.id]}
                           onMise={v => setMises(prev => ({ ...prev, [p.id]: v }))}
+                          monPari={mesParis[p.id]}
+                          onParier={m => parier(p.id, selectionnes[p.id], m)}
+                          envoi={envoi === p.id}
+                          erreur={erreurs[p.id]}
                         />
                       ))}
                     />

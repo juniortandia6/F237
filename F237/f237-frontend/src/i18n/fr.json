@@ -384,6 +384,10 @@
     "montantMise": "Montant de la mise",
     "parier": "Parier {{n}} pts sur {{choix}}",
     "gainPotentiel": "Gain potentiel {{n}} pts",
+    "pariPlace": "Pari placé",
+    "recapPari": "{{n}} pts sur {{choix}} · cote {{cote}}",
+    "envoiEnCours": "Envoi du pari...",
+    "erreurPari": "Le pari n'a pas pu être placé. Réessaie.",
     "avantages": {
       "points": {
         "titre": "1 000 points offerts",
@@ -426,9 +430,15 @@
     "tout": "Tout",
     "match": "Match",
     "voirMatch": "Voir le match",
-    "cotesIndicatives": "Cotes moyennes des bookmakers (API-Football), mises à jour toutes les 6 h. Les points restent fictifs.",
+    "cotesIndicatives": "Cotes des bookmakers quand elles existent, sinon calculées par F237 à partir des résultats de la saison. Mises à jour toutes les 6 h. Les points restent fictifs.",
     "cotesBientot": "Cotes bientôt disponibles",
     "pasDeCotesEliteTwo": "Pas encore de cotes pour l'Elite Two",
+    "sourceCotes": {
+      "bookmaker": "Cote bookmaker",
+      "bookmakerInfo": "Moyenne des cotes des bookmakers",
+      "f237": "Cote F237",
+      "f237Info": "Calculée par F237 à partir des résultats de la saison"
+    },
     "pointsFictifs": {
       "titre": "Points 100 % fictifs",
       "texte": "Tes points F237 sont gratuits et servent uniquement au jeu et au classement. Ils n'ont aucune valeur en argent : ils ne s'achètent pas, ne se vendent pas et ne se retirent pas.",

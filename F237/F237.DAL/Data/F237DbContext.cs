@@ -50,6 +50,9 @@ namespace F237.DAL.Data
                 e.Property(m => m.CoteExterieur).HasPrecision(6, 2);
             });
 
+            // Cote d'un pari, figée au moment du pari : 2 décimales aussi
+            modelBuilder.Entity<Pari>().Property(p => p.Cote).HasPrecision(6, 2);
+
             // Transfert - Equipe (double relation)
             modelBuilder.Entity<Transfert>()
                 .HasOne(t => t.EquipeDepart)

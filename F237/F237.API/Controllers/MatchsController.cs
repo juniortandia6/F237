@@ -37,6 +37,7 @@ namespace F237.API.Controllers
             CoteNul = m.CoteNul,
             CoteExterieur = m.CoteExterieur,
             CotesMajLe = m.CotesMajLe,
+            CotesEstimees = m.CotesEstimees,
             EquipeDomicile = m.EquipeDomicile == null ? null : new EquipeSimpleDto
             {
                 Id = m.EquipeDomicile.Id,

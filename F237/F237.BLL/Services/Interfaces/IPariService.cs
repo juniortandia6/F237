@@ -9,7 +9,7 @@ namespace F237.BLL.Services.Interfaces
         Task<IEnumerable<Pari>> GetParisParGroupeAsync(int pariGroupeId);
         Task<Pari> PlacerPariAsync(int utilisateurId, int matchId, string pronostic, int mise);
         Task TraiterParisApresMatchAsync(int matchId);
+        Task<int> TraiterParisTerminesAsync();
         Task<int> GetSoldePointsAsync(int utilisateurId);
-        Task<bool> DemanderRetraitAsync(int utilisateurId, int montantPoints, string numeromobileMoney, string operateur);
     }
 }

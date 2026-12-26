@@ -416,6 +416,9 @@ namespace F237.DAL.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
+                    b.Property<bool>("CotesEstimees")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("CotesMajLe")
                         .HasColumnType("datetime2");
 
@@ -476,6 +479,13 @@ namespace F237.DAL.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Cote")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<bool>("CoteEstimee")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("DatePari")
                         .HasColumnType("datetime2");

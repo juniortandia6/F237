@@ -12,7 +12,8 @@ namespace F237.API.Services
     ///      saison 10 min puis 60 min après la fin -> score final, buteurs, classement
     ///      et flèches d'évolution à jour (l'API met parfois quelques minutes à suivre).
     ///   2. Toutes les 6 heures : réimport des saisons en cours -> heures corrigées,
-    ///      matchs reportés, nouveaux matchs programmés ; + cotes des matchs à venir (Elite One).
+    ///      matchs reportés, nouveaux matchs programmés ; + cotes des matchs à venir (toutes les ligues)
+    ///      et règlement des paris des matchs terminés.
     /// Un import de saison coûte environ 5 requêtes : largement dans le plan Pro.
     /// </summary>
     public class SyncAutoService : BackgroundService
@@ -117,18 +118,28 @@ namespace F237.API.Services
                     resultat.ClassementCalcule ? "Elite Two" : $"{resultat.ScoresManuelsGardes} score(s) saisi(s) à la main");
             }
 
-            // Cotes 1 / X / 2 : seule l'Elite One en a dans l'API (1 à 3 requêtes)
-            if (leagueId == 411)
+            // Cotes 1 / X / 2 de toutes les ligues : vraies cotes des bookmakers quand l'API en a
+            // (surtout l'Elite One), sinon cotes calculées par F237 (1 à 3 requêtes)
+            try
             {
-                try
-                {
-                    var nb = await api.SyncCotesAsync(leagueId, saison.Annee);
-                    _logger.LogInformation("🎲 Cotes mises à jour : {Nb} match(s)", nb);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _logger.LogWarning(ex, "⚠️ Cotes non mises à jour");
-                }
+                var nb = await api.SyncCotesAsync(leagueId, saison.Annee);
+                _logger.LogInformation("🎲 Cotes mises à jour ({Nom}) : {Nb} match(s)", saison.Nom, nb);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "⚠️ Cotes non mises à jour");
+            }
+
+            // Paris des matchs terminés : gagnés / perdus, et gains crédités aux joueurs
+            try
+            {
+                var paris = scope.ServiceProvider.GetRequiredService<IPariService>();
+                var nbParis = await paris.TraiterParisTerminesAsync();
+                if (nbParis > 0) _logger.LogInformation("🏁 Paris réglés : {Nb}", nbParis);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "⚠️ Paris non réglés");
             }
 
             _logger.LogInformation("🔄 Import auto ({Raison}) : {Nom} — {Matchs} matchs, {Classement} lignes de classement, {Buts} buts, erreur : {Erreur}",

@@ -18,6 +18,7 @@
         public decimal? CoteDomicile { get; set; }       // cotes 1 / X / 2 (null = pas encore de cotes)
         public decimal? CoteNul { get; set; }
         public decimal? CoteExterieur { get; set; }
+        public bool CotesEstimees { get; set; }          // true = cotes calculées par F237, false = bookmakers
         public DateTime? CotesMajLe { get; set; }
         public EquipeSimpleDto? EquipeDomicile { get; set; }
         public EquipeSimpleDto? EquipeExterieur { get; set; }

@@ -1,19 +1,30 @@
 ﻿using F237.BLL.Services.Interfaces;
+using F237.DAL.Data;
 using F237.DAL.Repositories.Interfaces;
 using F237.Domain.Entities;
 using F237.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace F237.BLL.Services.Implementations
 {
+    /// <summary>
+    /// Paris en points FICTIFS (aucune valeur en argent).
+    ///  - Placer un pari : la cote est relue dans la base (jamais celle envoyée par le navigateur),
+    ///    puis figée dans le pari ; la mise est retirée du solde tout de suite.
+    ///  - Régler les paris : quand le match est terminé, pari gagné = Mise × Cote crédités au solde.
+    /// </summary>
     public class PariService : IPariService
     {
-        private readonly IPariRepository _pariRepository;
-        private readonly IMatchRepository _matchRepository;
+        public const int MISE_MIN = 10;
+        public const int MISE_MAX = 500;
 
-        public PariService(IPariRepository pariRepository, IMatchRepository matchRepository)
+        private readonly IPariRepository _pariRepository;
+        private readonly F237DbContext _context;
+
+        public PariService(IPariRepository pariRepository, F237DbContext context)
         {
             _pariRepository = pariRepository;
-            _matchRepository = matchRepository;
+            _context = context;
         }
 
         public async Task<IEnumerable<Pari>> GetParisParUtilisateurAsync(int utilisateurId)
@@ -33,46 +44,106 @@ namespace F237.BLL.Services.Implementations
 
         public async Task<Pari> PlacerPariAsync(int utilisateurId, int matchId, string pronostic, int mise)
         {
-            var match = await _matchRepository.GetByIdAsync(matchId);
-            if (match == null) throw new Exception("Match introuvable");
-            if (match.Statut != StatutMatchEnum.Planifié)
-                throw new Exception("Ce match n'accepte plus de paris");
+            if (mise < MISE_MIN || mise > MISE_MAX)
+                throw new PariException($"La mise doit être comprise entre {MISE_MIN} et {MISE_MAX} points.");
+            var choix = LirePronostic(pronostic)
+                ?? throw new PariException("Pronostic inconnu : utilise 1, X ou 2.");
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var match = await _context.Matchs.FirstOrDefaultAsync(m => m.Id == matchId)
+                ?? throw new PariException("Match introuvable.");
+            if (match.Statut != StatutMatchEnum.Planifié || match.DateMatch <= DateTime.UtcNow)
+                throw new PariException("Les paris sont fermés pour ce match.");
+
+            // Cote lue dans la base : le navigateur ne peut pas en inventer une
+            var cote = choix switch
+            {
+                ResultatPariEnum.Domicile => match.CoteDomicile,
+                ResultatPariEnum.Nul => match.CoteNul,
+                _ => match.CoteExterieur,
+            };
+            if (cote == null)
+                throw new PariException("Pas encore de cotes pour ce match.");
+
+            // Un seul pari par joueur et par match
+            if (await _context.Paris.AnyAsync(p => p.UtilisateurId == utilisateurId && p.MatchId == matchId))
+                throw new PariException("Tu as déjà parié sur ce match.");
+
+            // Débit du solde en une seule requête SQL : impossible de miser deux fois le même point
+            // (deux clics rapides, deux onglets...)
+            var debite = await _context.Utilisateurs
+                .Where(u => u.Id == utilisateurId && u.SoldePoints >= mise)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.SoldePoints, u => u.SoldePoints - mise));
+            if (debite == 0)
+                throw new PariException($"Solde insuffisant pour miser {mise} points.");
 
             var pari = new Pari
             {
                 UtilisateurId = utilisateurId,
                 MatchId = matchId,
-                Pronostic = Enum.Parse<ResultatPariEnum>(pronostic),
+                Pronostic = choix,
                 Mise = mise,
-                GainPotentiel = mise * 2,
+                Cote = cote,
+                CoteEstimee = match.CotesEstimees,
+                GainPotentiel = (int)Math.Floor(mise * cote.Value),
                 Statut = StatutPariEnum.EnAttente,
-                DatePari = DateTime.Now
+                DatePari = DateTime.UtcNow,
             };
-
-            return await _pariRepository.AddAsync(pari);
+            _context.Paris.Add(pari);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return pari;
         }
 
+        /// <summary>Règle les paris d'un match terminé (gagné : gain crédité ; perdu : rien).</summary>
         public async Task TraiterParisApresMatchAsync(int matchId)
         {
-            var match = await _matchRepository.GetByIdAsync(matchId);
-            if (match == null || match.Statut != StatutMatchEnum.Terminé) return;
+            await ReglerAsync(_context.Paris.Where(p => p.MatchId == matchId));
+        }
 
-            ResultatPariEnum resultat;
-            if (match.ScoreDomicile > match.ScoreExterieur)
-                resultat = ResultatPariEnum.Domicile;
-            else if (match.ScoreExterieur > match.ScoreDomicile)
-                resultat = ResultatPariEnum.Extérieur;
-            else
-                resultat = ResultatPariEnum.Nul;
+        /// <summary>Règle les paris en attente de TOUS les matchs terminés. Renvoie le nombre de paris réglés.</summary>
+        public async Task<int> TraiterParisTerminesAsync()
+        {
+            return await ReglerAsync(_context.Paris);
+        }
 
-            var paris = await _pariRepository.GetParisParMatchAsync(matchId);
+        // Ne touche qu'aux paris encore "en attente" : relancer ne crédite jamais deux fois.
+        private async Task<int> ReglerAsync(IQueryable<Pari> source)
+        {
+            var paris = await source
+                .Include(p => p.Match)
+                .Where(p => p.Statut == StatutPariEnum.EnAttente
+                    && p.Match.Statut == StatutMatchEnum.Terminé
+                    && p.Match.ScoreDomicile != null && p.Match.ScoreExterieur != null)
+                .ToListAsync();
+            if (paris.Count == 0) return 0;
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
             foreach (var pari in paris)
             {
-                pari.Statut = pari.Pronostic == resultat
-                    ? StatutPariEnum.Gagné
-                    : StatutPariEnum.Perdu;
-                await _pariRepository.UpdateAsync(pari);
+                var m = pari.Match;
+                var resultat = m.ScoreDomicile > m.ScoreExterieur ? ResultatPariEnum.Domicile
+                    : m.ScoreExterieur > m.ScoreDomicile ? ResultatPariEnum.Extérieur
+                    : ResultatPariEnum.Nul;
+
+                if (pari.Pronostic == resultat)
+                {
+                    pari.Statut = StatutPariEnum.Gagné;
+                    // Anciens paris sans cote figée : on garde l'ancienne règle (mise × 2)
+                    var gain = pari.GainPotentiel ?? pari.Mise * 2;
+                    await _context.Utilisateurs
+                        .Where(u => u.Id == pari.UtilisateurId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(u => u.SoldePoints, u => u.SoldePoints + gain));
+                }
+                else
+                {
+                    pari.Statut = StatutPariEnum.Perdu;
+                }
             }
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return paris.Count;
         }
 
         public async Task<int> GetSoldePointsAsync(int utilisateurId)
@@ -80,13 +151,19 @@ namespace F237.BLL.Services.Implementations
             return await _pariRepository.GetSoldePointsUtilisateurAsync(utilisateurId);
         }
 
-        public async Task<bool> DemanderRetraitAsync(int utilisateurId, int montantPoints, string numeromobileMoney, string operateur)
+        // "1", "dom", "Domicile" -> Domicile ; "X", "nul" -> Nul ; "2", "ext", "Extérieur" -> Extérieur
+        private static ResultatPariEnum? LirePronostic(string? texte) => texte?.Trim().ToLowerInvariant() switch
         {
-            var solde = await _pariRepository.GetSoldePointsUtilisateurAsync(utilisateurId);
-            if (solde < montantPoints) return false;
+            "1" or "dom" or "domicile" => ResultatPariEnum.Domicile,
+            "x" or "n" or "nul" => ResultatPariEnum.Nul,
+            "2" or "ext" or "exterieur" or "extérieur" => ResultatPariEnum.Extérieur,
+            _ => null,
+        };
+    }
 
-            // Logique de retrait à implémenter
-            return true;
-        }
+    /// <summary>Pari refusé (message montré tel quel au joueur).</summary>
+    public class PariException : Exception
+    {
+        public PariException(string message) : base(message) { }
     }
 }

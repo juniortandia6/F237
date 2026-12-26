@@ -384,6 +384,10 @@
     "montantMise": "Stake amount",
     "parier": "Bet {{n}} pts on {{choix}}",
     "gainPotentiel": "Potential win {{n}} pts",
+    "pariPlace": "Bet placed",
+    "recapPari": "{{n}} pts on {{choix}} · odds {{cote}}",
+    "envoiEnCours": "Placing bet...",
+    "erreurPari": "The bet couldn't be placed. Please try again.",
     "avantages": {
       "points": {
         "titre": "1,000 free points",
@@ -426,9 +430,15 @@
     "tout": "All",
     "match": "Match",
     "voirMatch": "See the match",
-    "cotesIndicatives": "Average bookmaker odds (API-Football), updated every 6 hours. Points are fictitious.",
+    "cotesIndicatives": "Bookmaker odds when available, otherwise calculated by F237 from this season's results. Updated every 6 hours. Points are fictitious.",
     "cotesBientot": "Odds coming soon",
     "pasDeCotesEliteTwo": "No odds for Elite Two yet",
+    "sourceCotes": {
+      "bookmaker": "Bookmaker odds",
+      "bookmakerInfo": "Average of bookmaker odds",
+      "f237": "F237 odds",
+      "f237Info": "Calculated by F237 from this season's results"
+    },
     "pointsFictifs": {
       "titre": "100% fictitious points",
       "texte": "Your F237 points are free and only used for the game and the leaderboard. They have no cash value: they cannot be bought, sold or withdrawn.",
