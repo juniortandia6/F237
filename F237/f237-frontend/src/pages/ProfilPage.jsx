@@ -16,6 +16,7 @@ import { pariService } from '../services/pariService';
 import { locale } from '../i18n';
 import theme from '../theme';
 import CartePointsFictifs from '../components/CartePointsFictifs';
+import { useEcranMobile } from '../hooks/useEcranMobile';
 
 // ── Couleurs de la zone claire (mêmes que les autres pages) ─────────────
 const CLAIR = {
@@ -73,67 +74,111 @@ function EcranCentre({ children }) {
 const PAR_PAGE = 10;
 const FILTRES = ['tout', 'EnAttente', 'Gagné', 'Perdu'];
 
-function LogoMini({ url, nom }) {
+function LogoMini({ url, nom, taille = 26 }) {
   return url
-    ? <img src={url} alt="" style={{ width: 26, height: 26, objectFit: 'contain', flexShrink: 0 }} />
-    : <span style={{ width: 26, height: 26, borderRadius: '50%', backgroundColor: CLAIR.tuile, color: CLAIR.doux, fontSize: 9, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    ? <img src={url} alt="" style={{ width: taille, height: taille, objectFit: 'contain', flexShrink: 0 }} />
+    : <span style={{ width: taille, height: taille, borderRadius: '50%', backgroundColor: CLAIR.tuile, color: CLAIR.doux, fontSize: 9, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         {nom?.substring(0, 2).toUpperCase()}
       </span>;
 }
 
 // Couleur et icône du statut d'un pari
 const STATUT = {
-  EnAttente: { icone: Clock, fond: '#fff6d6', texte: '#7a5b00' },
-  Gagné: { icone: CheckCircle2, fond: '#e3f4ea', texte: '#14532f' },
-  Perdu: { icone: XCircle, fond: '#fde8e8', texte: '#9b1c1c' },
+  EnAttente: { icone: Clock, fond: '#fff4cc', texte: '#7a5b00', trait: '#f2c200' },
+  Gagné: { icone: CheckCircle2, fond: '#e3f4ea', texte: '#14532f', trait: '#1f9d55' },
+  Perdu: { icone: XCircle, fond: '#fde8e8', texte: '#9b1c1c', trait: '#e1252b' },
 };
 
-function LignePari({ p, premier }) {
+const PETIT_TITRE = { fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', textTransform: 'uppercase', color: CLAIR.doux };
+
+// Une équipe dans l'affiche : logo, nom, score (aligné à droite)
+function LigneEquipe({ logo, nom, score, gagnante, choisie }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '24px minmax(0,1fr) 22px', alignItems: 'center', gap: '10px' }}>
+      <LogoMini url={logo} nom={nom} taille={24} />
+      <span style={{
+        fontSize: '14px', fontWeight: choisie ? 800 : 600, color: CLAIR.texte,
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      }}>{nom}</span>
+      <span style={{ fontFamily: CHIFFRES, fontSize: '18px', fontWeight: 800, textAlign: 'right', color: gagnante ? CLAIR.texte : CLAIR.doux }}>
+        {score ?? ''}
+      </span>
+    </div>
+  );
+}
+
+// Un pari : [date] [affiche] [ton choix] [résultat], dans une carte avec un trait de couleur à gauche
+function LignePari({ p }) {
   const { t } = useTranslation();
+  const mobile = useEcranMobile();
   const s = STATUT[p.statut] ?? STATUT.EnAttente;
   const IconeStatut = s.icone;
   const joue = p.scoreDomicile != null && p.scoreExterieur != null;
-  const choix = p.pronostic === 'Domicile' ? `1 · ${p.equipeDomicile}`
-    : p.pronostic === 'Nul' ? `X · ${t('jouer.matchNul')}`
-    : `2 · ${p.equipeExterieur}`;
-  const date = new Date(p.dateMatch).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  const d = new Date(p.dateMatch);
+  const choix = p.pronostic === 'Domicile' ? { code: '1', nom: p.equipeDomicile }
+    : p.pronostic === 'Nul' ? { code: 'X', nom: t('jouer.matchNul') }
+    : { code: '2', nom: p.equipeExterieur };
 
-  // Points : + gain si gagné, − mise si perdu, gain potentiel si en attente
-  const points = p.statut === 'Gagné' ? { texte: `+${(p.gainPotentiel ?? 0).toLocaleString(locale())}`, couleur: s.texte }
-    : p.statut === 'Perdu' ? { texte: `−${p.mise.toLocaleString(locale())}`, couleur: s.texte }
+  const points = p.statut === 'Gagné' ? { texte: `+${(p.gainPotentiel ?? 0).toLocaleString(locale())}`, couleur: s.texte, note: t('profil.gagnes') }
+    : p.statut === 'Perdu' ? { texte: `−${p.mise.toLocaleString(locale())}`, couleur: s.texte, note: t('profil.perdus') }
     : { texte: (p.gainPotentiel ?? 0).toLocaleString(locale()), couleur: CLAIR.texte, note: t('profil.gainPossible') };
 
   return (
-    <Link to={`/matchs/${p.matchId}`} className="transition-colors hover:bg-[#f7f9f8]"
-      style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '12px', alignItems: 'center', padding: '14px 20px', borderTop: premier ? 'none' : `1px solid ${CLAIR.bord}`, textDecoration: 'none', color: CLAIR.texte }}>
-      <div style={{ minWidth: 0 }}>
-        {/* Match : logo nom score nom logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <LogoMini url={p.logoDomicile} nom={p.equipeDomicile} />
-          <span style={{ fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.equipeDomicile}</span>
-          <span style={{ fontFamily: CHIFFRES, fontSize: '17px', fontWeight: 800, padding: '0 4px', color: joue ? CLAIR.texte : CLAIR.doux, flexShrink: 0 }}>
-            {joue ? `${p.scoreDomicile} - ${p.scoreExterieur}` : 'vs'}
-          </span>
-          <span style={{ fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.equipeExterieur}</span>
-          <LogoMini url={p.logoExterieur} nom={p.equipeExterieur} />
+    <Link to={`/matchs/${p.matchId}`} className="transition-all hover:-translate-y-px hover:shadow-md"
+      style={{
+        display: 'grid', alignItems: 'center',
+        gridTemplateColumns: mobile ? '48px minmax(0,1fr)' : '56px minmax(0,1.3fr) minmax(0,1fr) 120px',
+        gap: mobile ? '12px 14px' : '20px',
+        padding: mobile ? '14px 14px 14px 16px' : '16px 20px 16px 18px',
+        borderRadius: '14px', border: `1px solid ${CLAIR.bord}`, borderLeft: `4px solid ${s.trait}`,
+        backgroundColor: '#fff', textDecoration: 'none', color: CLAIR.texte,
+      }}>
+      {/* Date du match */}
+      <div style={{ textAlign: 'center', padding: '6px 0', borderRadius: '10px', backgroundColor: CLAIR.tuile }}>
+        <div style={{ fontFamily: CHIFFRES, fontSize: '24px', fontWeight: 800, lineHeight: 1 }}>{d.getDate()}</div>
+        <div style={{ ...PETIT_TITRE, marginTop: '2px' }}>{d.toLocaleDateString(locale(), { month: 'short' }).replace('.', '')}</div>
+      </div>
+
+      {/* Affiche : une équipe par ligne, scores alignés */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+        <LigneEquipe logo={p.logoDomicile} nom={p.equipeDomicile} score={joue ? p.scoreDomicile : null}
+          gagnante={joue && p.scoreDomicile > p.scoreExterieur} choisie={p.pronostic === 'Domicile'} />
+        <LigneEquipe logo={p.logoExterieur} nom={p.equipeExterieur} score={joue ? p.scoreExterieur : null}
+          gagnante={joue && p.scoreExterieur > p.scoreDomicile} choisie={p.pronostic === 'Extérieur'} />
+      </div>
+
+      {/* Ton choix + mise × cote */}
+      <div style={{ minWidth: 0, gridColumn: mobile ? '1 / -1' : 'auto', display: 'flex', flexDirection: mobile ? 'row' : 'column', alignItems: mobile ? 'center' : 'flex-start', justifyContent: 'space-between', gap: '6px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={PETIT_TITRE}>{t('profil.tonChoix')}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', minWidth: 0 }}>
+            <span style={{ width: '24px', height: '24px', borderRadius: '7px', backgroundColor: CLAIR.vert, color: '#fff', fontSize: '12px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              {choix.code}
+            </span>
+            <span style={{ fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{choix.nom}</span>
+          </div>
         </div>
-        {/* Détail du pari */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: '6px', fontSize: '12px', fontWeight: 600, color: CLAIR.doux }}>
-          <span style={{ textTransform: 'capitalize' }}>{date}</span>
-          <span>{t('profil.tonChoix')} : <strong style={{ color: CLAIR.texte }}>{choix}</strong></span>
-          <span>{t('profil.miseCote', { n: p.mise, cote: Number(p.cote ?? 0).toFixed(2) })}</span>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: CLAIR.doux, whiteSpace: 'nowrap' }}>
+          {p.mise} {t('commun.pts')} <span style={{ opacity: 0.6 }}>×</span> {Number(p.cote ?? 0).toFixed(2)}
         </div>
       </div>
 
-      {/* Statut + points */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 10px', borderRadius: '999px', backgroundColor: s.fond, color: s.texte, fontSize: '12px', fontWeight: 800 }}>
+      {/* Résultat */}
+      <div style={{
+        gridColumn: mobile ? '1 / -1' : 'auto',
+        display: 'flex', flexDirection: mobile ? 'row' : 'column', alignItems: mobile ? 'center' : 'flex-end',
+        justifyContent: 'space-between', gap: '6px',
+        paddingTop: mobile ? '10px' : 0, borderTop: mobile ? `1px dashed ${CLAIR.bord}` : 'none',
+      }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '999px', backgroundColor: s.fond, color: s.texte, fontSize: '12px', fontWeight: 800 }}>
           <IconeStatut size={13} /> {t(`profil.statuts.${p.statut}`, p.statut)}
         </span>
-        <span style={{ fontFamily: CHIFFRES, fontSize: '20px', fontWeight: 800, color: points.couleur, lineHeight: 1 }}>
-          {points.texte} <span style={{ fontSize: '12px', color: CLAIR.doux }}>{t('commun.pts')}</span>
-        </span>
-        {points.note && <span style={{ fontSize: '11px', color: CLAIR.doux, fontWeight: 600 }}>{points.note}</span>}
+        <div style={{ textAlign: mobile ? 'right' : 'right' }}>
+          <div style={{ fontFamily: CHIFFRES, fontSize: '24px', fontWeight: 800, color: points.couleur, lineHeight: 1 }}>
+            {points.texte} <span style={{ fontSize: '12px', color: CLAIR.doux }}>{t('commun.pts')}</span>
+          </div>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: CLAIR.doux, marginTop: '2px' }}>{points.note}</div>
+        </div>
       </div>
     </Link>
   );
@@ -168,7 +213,9 @@ function HistoriqueParis({ paris }) {
       {liste.length === 0 ? (
         <p style={{ padding: '32px 20px', textAlign: 'center', color: CLAIR.doux, fontSize: '14px' }}>{t('profil.aucunDansFiltre')}</p>
       ) : (
-        liste.slice(0, nb).map((p, i) => <LignePari key={p.id} p={p} premier={i === 0} />)
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', backgroundColor: '#f7f9f8' }}>
+          {liste.slice(0, nb).map(p => <LignePari key={p.id} p={p} />)}
+        </div>
       )}
 
       {liste.length > nb && (

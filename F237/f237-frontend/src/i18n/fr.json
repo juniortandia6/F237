@@ -579,7 +579,9 @@
       "EnAttente": "En attente",
       "Gagné": "Gagné",
       "Perdu": "Perdu"
-    }
+    },
+    "gagnes": "points gagnés",
+    "perdus": "mise perdue"
   },
   "joueur": {
     "chargement": "Chargement du joueur…",

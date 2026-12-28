@@ -579,7 +579,9 @@
       "EnAttente": "Pending",
       "Gagné": "Won",
       "Perdu": "Lost"
-    }
+    },
+    "gagnes": "points won",
+    "perdus": "stake lost"
   },
   "joueur": {
     "chargement": "Loading player…",
