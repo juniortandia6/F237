@@ -1,17 +1,18 @@
 // f237-frontend/src/pages/ProfilPage.jsx
 // Profil du membre, dans le style des autres pages :
 // - bande sombre : avatar, nom, email, date d'inscription + 4 statistiques
-// - zone claire : historique des paris + colonne (rappel points fictifs, accès rapides)
+// - zone claire : historique des paris (filtres, résultat, points) + colonne (rappel points fictifs, accès rapides)
 
 import { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Trophy, TrendingUp, Calendar, Mail, LogOut, Coins, Target,
-  Loader2, AlertCircle, ArrowRight, Dices, CalendarDays, ListChecks,
+  Loader2, AlertCircle, ArrowRight, Dices, CalendarDays, ListChecks, CheckCircle2, XCircle, Clock,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
+import { pariService } from '../services/pariService';
 import { locale } from '../i18n';
 import theme from '../theme';
 import CartePointsFictifs from '../components/CartePointsFictifs';
@@ -68,6 +69,118 @@ function EcranCentre({ children }) {
   );
 }
 
+// ── Historique des paris ────────────────────────────────────────────────
+const PAR_PAGE = 10;
+const FILTRES = ['tout', 'EnAttente', 'Gagné', 'Perdu'];
+
+function LogoMini({ url, nom }) {
+  return url
+    ? <img src={url} alt="" style={{ width: 26, height: 26, objectFit: 'contain', flexShrink: 0 }} />
+    : <span style={{ width: 26, height: 26, borderRadius: '50%', backgroundColor: CLAIR.tuile, color: CLAIR.doux, fontSize: 9, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        {nom?.substring(0, 2).toUpperCase()}
+      </span>;
+}
+
+// Couleur et icône du statut d'un pari
+const STATUT = {
+  EnAttente: { icone: Clock, fond: '#fff6d6', texte: '#7a5b00' },
+  Gagné: { icone: CheckCircle2, fond: '#e3f4ea', texte: '#14532f' },
+  Perdu: { icone: XCircle, fond: '#fde8e8', texte: '#9b1c1c' },
+};
+
+function LignePari({ p, premier }) {
+  const { t } = useTranslation();
+  const s = STATUT[p.statut] ?? STATUT.EnAttente;
+  const IconeStatut = s.icone;
+  const joue = p.scoreDomicile != null && p.scoreExterieur != null;
+  const choix = p.pronostic === 'Domicile' ? `1 · ${p.equipeDomicile}`
+    : p.pronostic === 'Nul' ? `X · ${t('jouer.matchNul')}`
+    : `2 · ${p.equipeExterieur}`;
+  const date = new Date(p.dateMatch).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // Points : + gain si gagné, − mise si perdu, gain potentiel si en attente
+  const points = p.statut === 'Gagné' ? { texte: `+${(p.gainPotentiel ?? 0).toLocaleString(locale())}`, couleur: s.texte }
+    : p.statut === 'Perdu' ? { texte: `−${p.mise.toLocaleString(locale())}`, couleur: s.texte }
+    : { texte: (p.gainPotentiel ?? 0).toLocaleString(locale()), couleur: CLAIR.texte, note: t('profil.gainPossible') };
+
+  return (
+    <Link to={`/matchs/${p.matchId}`} className="transition-colors hover:bg-[#f7f9f8]"
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '12px', alignItems: 'center', padding: '14px 20px', borderTop: premier ? 'none' : `1px solid ${CLAIR.bord}`, textDecoration: 'none', color: CLAIR.texte }}>
+      <div style={{ minWidth: 0 }}>
+        {/* Match : logo nom score nom logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <LogoMini url={p.logoDomicile} nom={p.equipeDomicile} />
+          <span style={{ fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.equipeDomicile}</span>
+          <span style={{ fontFamily: CHIFFRES, fontSize: '17px', fontWeight: 800, padding: '0 4px', color: joue ? CLAIR.texte : CLAIR.doux, flexShrink: 0 }}>
+            {joue ? `${p.scoreDomicile} - ${p.scoreExterieur}` : 'vs'}
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.equipeExterieur}</span>
+          <LogoMini url={p.logoExterieur} nom={p.equipeExterieur} />
+        </div>
+        {/* Détail du pari */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: '6px', fontSize: '12px', fontWeight: 600, color: CLAIR.doux }}>
+          <span style={{ textTransform: 'capitalize' }}>{date}</span>
+          <span>{t('profil.tonChoix')} : <strong style={{ color: CLAIR.texte }}>{choix}</strong></span>
+          <span>{t('profil.miseCote', { n: p.mise, cote: Number(p.cote ?? 0).toFixed(2) })}</span>
+        </div>
+      </div>
+
+      {/* Statut + points */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 10px', borderRadius: '999px', backgroundColor: s.fond, color: s.texte, fontSize: '12px', fontWeight: 800 }}>
+          <IconeStatut size={13} /> {t(`profil.statuts.${p.statut}`, p.statut)}
+        </span>
+        <span style={{ fontFamily: CHIFFRES, fontSize: '20px', fontWeight: 800, color: points.couleur, lineHeight: 1 }}>
+          {points.texte} <span style={{ fontSize: '12px', color: CLAIR.doux }}>{t('commun.pts')}</span>
+        </span>
+        {points.note && <span style={{ fontSize: '11px', color: CLAIR.doux, fontWeight: 600 }}>{points.note}</span>}
+      </div>
+    </Link>
+  );
+}
+
+function HistoriqueParis({ paris }) {
+  const { t } = useTranslation();
+  const [filtre, setFiltre] = useState('tout');
+  const [nb, setNb] = useState(PAR_PAGE);
+  const liste = filtre === 'tout' ? paris : paris.filter(p => p.statut === filtre);
+
+  return (
+    <>
+      {/* Filtres */}
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '12px 20px', borderBottom: `1px solid ${CLAIR.bord}` }}>
+        {FILTRES.map(f => {
+          const actif = filtre === f;
+          const n = f === 'tout' ? paris.length : paris.filter(p => p.statut === f).length;
+          return (
+            <button key={f} onClick={() => { setFiltre(f); setNb(PAR_PAGE); }}
+              style={{
+                padding: '6px 14px', borderRadius: '999px', cursor: 'pointer', fontSize: '13px', fontWeight: 800,
+                border: `1px solid ${actif ? CLAIR.vert : CLAIR.bord}`,
+                backgroundColor: actif ? CLAIR.vert : '#fff', color: actif ? '#fff' : CLAIR.doux,
+              }}>
+              {f === 'tout' ? t('jouer.tout') : t(`profil.statuts.${f}`, f)} · {n}
+            </button>
+          );
+        })}
+      </div>
+
+      {liste.length === 0 ? (
+        <p style={{ padding: '32px 20px', textAlign: 'center', color: CLAIR.doux, fontSize: '14px' }}>{t('profil.aucunDansFiltre')}</p>
+      ) : (
+        liste.slice(0, nb).map((p, i) => <LignePari key={p.id} p={p} premier={i === 0} />)
+      )}
+
+      {liste.length > nb && (
+        <button onClick={() => setNb(n => n + PAR_PAGE)}
+          style={{ width: '100%', padding: '14px', border: 'none', borderTop: `1px solid ${CLAIR.bord}`, background: '#fff', cursor: 'pointer', color: CLAIR.vert, fontWeight: 800, fontSize: '14px' }}>
+          {t('profil.voirPlus', { count: Math.min(PAR_PAGE, liste.length - nb) })}
+        </button>
+      )}
+    </>
+  );
+}
+
 // ── Page ────────────────────────────────────────────────────────────────
 function ProfilPage() {
   const { t } = useTranslation();
@@ -75,6 +188,8 @@ function ProfilPage() {
   const navigate = useNavigate();
   // null = chargement en cours ; sinon { profil } ou { erreur: true }
   const [etat, setEtat] = useState(null);
+  // Historique des paris (null = chargement)
+  const [paris, setParis] = useState(null);
 
   useEffect(() => {
     if (!user) return;
@@ -82,6 +197,9 @@ function ProfilPage() {
     authService.getProfil()
       .then(profil => { if (!ignore) setEtat({ profil }); })
       .catch(() => { if (!ignore) setEtat({ erreur: true }); });
+    pariService.mesParis()
+      .then(liste => { if (!ignore) setParis(liste ?? []); })
+      .catch(() => { if (!ignore) setParis([]); });
     return () => { ignore = true; };
   }, [user]);
 
@@ -117,7 +235,13 @@ function ProfilPage() {
 
   const profil = etat.profil;
   const solde = profil.soldePoints ?? 0;
-  const nbParis = profil.nbParis ?? 0;
+  // Statistiques calculées depuis l'historique quand il est chargé
+  // (réussite = gagnés / paris réglés : un pari en attente n'est ni gagné ni perdu)
+  const nbParis = paris ? paris.length : (profil.nbParis ?? 0);
+  const regles = (paris ?? []).filter(p => p.statut === 'Gagné' || p.statut === 'Perdu');
+  const reussite = paris
+    ? (regles.length ? `${Math.round(100 * regles.filter(p => p.statut === 'Gagné').length / regles.length)}%` : '—')
+    : (nbParis > 0 ? `${profil.tauxReussite ?? 0}%` : '—');
   const initiales = `${profil.prenom?.[0] ?? ''}${profil.nom?.[0] ?? ''}`.toUpperCase();
   const depuis = profil.dateInscription
     ? new Date(profil.dateInscription).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -127,7 +251,7 @@ function ProfilPage() {
     { icone: Coins, label: t('profil.stats.points'), valeur: solde.toLocaleString(locale()), couleur: theme.yellow, texteIcone: '#3a2c00' },
     { icone: Trophy, label: t('profil.stats.classement'), valeur: profil.classementGeneral ? `#${profil.classementGeneral}` : '—', couleur: theme.greenBright, texteIcone: '#0f3d26' },
     { icone: Target, label: t('profil.stats.paris'), valeur: nbParis, couleur: '#ff6b6f', texteIcone: '#4a0b0d' },
-    { icone: TrendingUp, label: t('profil.stats.reussite'), valeur: nbParis > 0 ? `${profil.tauxReussite ?? 0}%` : '—', couleur: '#8fb3ff', texteIcone: '#0d1f4a' },
+    { icone: TrendingUp, label: t('profil.stats.reussite'), valeur: reussite, couleur: '#8fb3ff', texteIcone: '#0d1f4a' },
   ];
 
   const raccourcis = [
@@ -216,7 +340,11 @@ function ProfilPage() {
 
             {/* Historique des paris */}
             <Carte titre={t('profil.historique')} icone={Target}>
-              {nbParis === 0 ? (
+              {paris === null ? (
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '40px', color: CLAIR.doux }}>
+                  <Loader2 size={20} className="animate-spin" />
+                </div>
+              ) : paris.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '48px 24px' }}>
                   <span style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: '#e8f3ec', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
                     <Dices size={26} color={CLAIR.vert} />
@@ -233,9 +361,7 @@ function ProfilPage() {
                   </Link>
                 </div>
               ) : (
-                <p style={{ padding: '36px 20px', textAlign: 'center', color: CLAIR.doux, fontSize: '14px' }}>
-                  {t('profil.historiqueBientot', { count: nbParis })}
-                </p>
+                <HistoriqueParis paris={paris} />
               )}
             </Carte>
 

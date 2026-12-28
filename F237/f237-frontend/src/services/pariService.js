@@ -7,4 +7,6 @@ export const pariService = {
   placer: (matchId, pronostic, mise) => api.post('/paris', { matchId, pronostic, mise }),
   mesParis: () => api.get('/paris/moi'),
   solde: () => api.get('/paris/solde'),
+  // Classement des joueurs : les n premiers + mon rang
+  classement: (n = 5) => api.get(`/fantasy/classement?top=${n}`),
 };

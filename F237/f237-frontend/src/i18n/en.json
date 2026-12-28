@@ -412,7 +412,6 @@
     "connecter": "Log in",
     "moi": "Me",
     "mesPoints": "My points",
-    "rangAmis": "Rank among friends",
     "tauxReussite": "Success rate",
     "salut": "Hi {{prenom}}!",
     "sousTitre": "Bet on matches and climb your friends' leaderboard.",
@@ -421,9 +420,14 @@
     "aucunAVenir": "No upcoming matches right now",
     "parisOuvriront": "Betting will open as soon as the next matches are scheduled.",
     "voirCalendrier": "See the schedule",
-    "mesAmis": "My friends",
     "toi": "you",
     "inviter": "Invite a friend",
+    "classementJoueurs": "Player rankings",
+    "monClassement": "My ranking",
+    "nbJoueurs_one": "{{count}} player",
+    "nbJoueurs_other": "{{count}} players",
+    "lienCopie": "Link copied!",
+    "messageInvitation": "Join me on F237: predict Elite One and Elite Two matches, it's free!",
     "prochaineJournee": "Next matchday",
     "journeeSuivante": "Following matchday",
     "deuxJournees": "Next 2 matchdays",
@@ -443,7 +447,9 @@
       "titre": "100% fictitious points",
       "texte": "Your F237 points are free and only used for the game and the leaderboard. They have no cash value: they cannot be bought, sold or withdrawn.",
       "lien": "Read the terms of use"
-    }
+    },
+    "mesAmis": "My friends",
+    "rangAmis": "Rank among friends"
   },
   "auth": {
     "email": "Email",
@@ -562,7 +568,18 @@
     "commencer": "Start betting",
     "historiqueBientot_one": "{{count}} bet placed · details coming soon.",
     "historiqueBientot_other": "{{count}} bets placed · details coming soon.",
-    "accesRapides": "Quick links"
+    "accesRapides": "Quick links",
+    "tonChoix": "Your pick",
+    "miseCote": "Stake {{n}} pts · odds {{cote}}",
+    "gainPossible": "potential win",
+    "aucunDansFiltre": "No bets in this category.",
+    "voirPlus_one": "Show {{count}} more bet",
+    "voirPlus_other": "Show {{count}} more bets",
+    "statuts": {
+      "EnAttente": "Pending",
+      "Gagné": "Won",
+      "Perdu": "Lost"
+    }
   },
   "joueur": {
     "chargement": "Loading player…",

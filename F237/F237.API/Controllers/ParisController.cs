@@ -33,13 +33,12 @@ namespace F237.API.Controllers
             return int.TryParse(valeur, out var id) ? id : null;
         }
 
-        // GET /api/paris/moi — mes paris
+        // GET /api/paris/moi — mes paris, avec leur match (équipes, logos, date, score), du plus récent au plus ancien
         [HttpGet("moi")]
         public async Task<IActionResult> MesParis()
         {
             if (UtilisateurConnecte() is not int moi) return Unauthorized();
-            var paris = await _pariService.GetParisParUtilisateurAsync(moi);
-            return Ok(paris.Select(VersDto));
+            return Ok(await _pariService.GetHistoriqueAsync(moi));
         }
 
         // GET /api/paris/solde — mon solde de points

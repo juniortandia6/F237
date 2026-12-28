@@ -1,7 +1,7 @@
 // f237-frontend/src/pages/JouerPage.jsx
 // Fantasy / paris, dans le style des autres pages :
 // - non connecté : bande sombre avec présentation + boutons
-// - connecté : bande sombre (salut + stats) puis zone claire (paris + colonne amis / conversion)
+// - connecté : bande sombre (salut + stats) puis zone claire (paris + classement des joueurs)
 // - paris : une journée = un bloc ; ses matchs défilent à l'horizontale (carrousel, comme l'accueil)
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -322,6 +322,31 @@ function BlocJournee({ competition, journee, rang, enfants }) {
   );
 }
 
+// ── Une ligne du classement des joueurs ──────────────────────────────────
+const NB_CLASSEMENT = 5;
+const COULEURS_AVATAR = ['#1a7a3c', '#CE1126', '#b8960c', '#1a3a7a', '#7a1a6b', '#0f6b6b', '#8a4b14'];
+
+function LigneJoueur({ a, premier = false }) {
+  const { t } = useTranslation();
+  const couleur = a.estMoi ? '#141414' : COULEURS_AVATAR[Math.abs(a.id) % COULEURS_AVATAR.length];
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: '12px', padding: '11px 20px',
+      borderTop: premier ? 'none' : `1px solid ${CLAIR.bord}`,
+      backgroundColor: a.estMoi ? '#e8f3ec' : 'transparent',
+    }}>
+      <span style={{ width: '22px', fontSize: '13px', fontWeight: 800, color: a.rang <= 3 ? CLAIR.vert : CLAIR.doux }}>{a.rang}</span>
+      <span style={{ width: '34px', height: '34px', borderRadius: '50%', backgroundColor: couleur, color: '#fff', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        {a.initiales}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: '15px', fontWeight: a.estMoi ? 800 : 600, color: a.estMoi ? CLAIR.vert : CLAIR.texte, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {a.nom}{a.estMoi && <span style={{ fontSize: '11px', fontWeight: 700, color: CLAIR.doux }}> ({t('jouer.toi')})</span>}
+      </span>
+      <span style={{ fontFamily: CHIFFRES, fontSize: '19px', fontWeight: 800, color: a.estMoi ? CLAIR.vert : CLAIR.texte }}>{a.points.toLocaleString(locale())}</span>
+    </div>
+  );
+}
+
 // ── Page non connecté ───────────────────────────────────────────────────
 // Textes : jouer.avantages.<cle>.titre / .texte
 const AVANTAGES = [
@@ -403,6 +428,9 @@ const JouerPage = () => {
   const [mesParis, setMesParis] = useState({});
   const [envoi, setEnvoi] = useState(null);
   const [erreurs, setErreurs] = useState({});
+  // Classement des joueurs : { joueurs: [...], moi: { rang, points, dansLeTop }, total }
+  const [classement, setClassement] = useState(null);
+  const [lienCopie, setLienCopie] = useState(false);
   const connecte = !!user;
 
   // Mes paris + mon vrai solde (celui de l'API : le solde gardé dans le navigateur peut être ancien)
@@ -414,6 +442,9 @@ const JouerPage = () => {
       .catch(() => {});
     pariService.solde()
       .then(r => { if (!ignore && r?.solde != null) updateSolde(r.solde); })
+      .catch(() => {});
+    pariService.classement(NB_CLASSEMENT)
+      .then(r => { if (!ignore) setClassement(r); })
       .catch(() => {});
     return () => { ignore = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -429,6 +460,8 @@ const JouerPage = () => {
       setMesParis(prev => ({ ...prev, [matchId]: r.pari }));
       if (r.solde != null) updateSolde(r.solde);
       setSelectionnes(prev => ({ ...prev, [matchId]: null }));
+      // Le solde a changé : le classement aussi
+      pariService.classement(NB_CLASSEMENT).then(setClassement).catch(() => {});
     } catch (err) {
       const message = err?.response?.data?.message ?? err?.data?.message ?? err?.message;
       setErreurs(prev => ({ ...prev, [matchId]: message || t('jouer.erreurPari') }));
@@ -476,15 +509,23 @@ const JouerPage = () => {
     .flatMap(c => c.journees.map((journee, rang) => ({ comp: c, journee, rang })));
   const nbParis = blocs.reduce((n, b) => n + b.journee.matchs.length, 0);
 
-  // Amis de démonstration (à remplacer par les vrais amis du backend)
-  const amis = [
-    { nom: 'Eric N.', pts: 1840, initiales: 'EN', couleur: '#1a7a3c' },
-    { nom: 'Aicha M.', pts: 1620, initiales: 'AM', couleur: '#CE1126' },
-    { nom: 'Junior K.', pts: 1320, initiales: 'JK', couleur: '#b8960c' },
-    { nom: user.prenom ?? t('jouer.moi'), pts: solde, initiales: user.prenom?.[0] ?? 'M', couleur: '#141414', isMoi: true },
-    { nom: 'Patrice D.', pts: 980, initiales: 'PD', couleur: '#1a3a7a' },
-  ].sort((a, b) => b.pts - a.pts);
-  const monRang = amis.findIndex(a => a.isMoi) + 1;
+  // Classement des joueurs (vrai, depuis l'API) ; ma ligne ajoutée en bas si je ne suis pas dans le top
+  const joueurs = classement?.joueurs ?? [];
+  const moi = classement?.moi;
+  const monRang = moi?.rang;
+
+  // Invitation : copie le lien d'inscription (ou ouvre le partage du téléphone)
+  const inviter = async () => {
+    const lien = `${window.location.origin}/register`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'F237', text: t('jouer.messageInvitation'), url: lien }); return; }
+      await navigator.clipboard.writeText(lien);
+      setLienCopie(true);
+      setTimeout(() => setLienCopie(false), 2500);
+    } catch {
+      // partage annulé : rien à faire
+    }
+  };
 
   // Taux de réussite : paris gagnés / paris réglés (gagnés + perdus)
   const regles = Object.values(mesParis).filter(x => x.statut === 'Gagné' || x.statut === 'Perdu');
@@ -493,7 +534,7 @@ const JouerPage = () => {
 
   const stats = [
     { icone: Coins, label: t('jouer.mesPoints'), valeur: solde.toLocaleString(locale()), couleur: theme.yellow, texteIcone: '#3a2c00' },
-    { icone: Users, label: t('jouer.rangAmis'), valeur: `#${monRang}`, couleur: theme.greenBright, texteIcone: '#0f3d26' },
+    { icone: Users, label: t('jouer.monClassement'), valeur: monRang ? `#${monRang}` : '—', couleur: theme.greenBright, texteIcone: '#0f3d26' },
     { icone: TrendingUp, label: t('jouer.tauxReussite'), valeur: tauxReussite, couleur: '#ff6b6f', texteIcone: '#4a0b0d' },
   ];
 
@@ -608,31 +649,36 @@ const JouerPage = () => {
 
             {/* Colonne de droite */}
             <aside style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Classement entre amis */}
+              {/* Classement des joueurs F237 */}
               <div style={{ backgroundColor: CLAIR.carte, border: `1px solid ${CLAIR.bord}`, borderRadius: '16px', overflow: 'hidden' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '14px 20px', borderBottom: `1px solid ${CLAIR.bord}`, fontSize: '16px', fontWeight: 800, color: CLAIR.texte }}>
-                  <Users size={17} color={CLAIR.vert} /> {t('jouer.mesAmis')}
+                  <Trophy size={17} color={CLAIR.vert} /> {t('jouer.classementJoueurs')}
+                  {classement?.total > 0 && (
+                    <span style={{ marginLeft: 'auto', fontSize: '12px', fontWeight: 700, color: CLAIR.doux }}>
+                      {t('jouer.nbJoueurs', { count: classement.total })}
+                    </span>
+                  )}
                 </div>
-                {amis.map((a, i) => (
-                  <div key={a.nom + i} style={{
-                    display: 'flex', alignItems: 'center', gap: '12px', padding: '11px 20px',
-                    borderTop: i ? `1px solid ${CLAIR.bord}` : 'none',
-                    backgroundColor: a.isMoi ? '#e8f3ec' : 'transparent',
-                  }}>
-                    <span style={{ width: '18px', fontSize: '13px', fontWeight: 800, color: i < 3 ? CLAIR.vert : CLAIR.doux }}>{i + 1}</span>
-                    <span style={{ width: '34px', height: '34px', borderRadius: '50%', backgroundColor: a.couleur, color: '#fff', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {a.initiales}
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: '15px', fontWeight: a.isMoi ? 800 : 600, color: a.isMoi ? CLAIR.vert : CLAIR.texte }}>
-                      {a.nom}{a.isMoi && <span style={{ fontSize: '11px', fontWeight: 700, color: CLAIR.doux }}> ({t('jouer.toi')})</span>}
-                    </span>
-                    <span style={{ fontFamily: CHIFFRES, fontSize: '19px', fontWeight: 800, color: a.isMoi ? CLAIR.vert : CLAIR.texte }}>{a.pts.toLocaleString(locale())}</span>
+                {!classement ? (
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: '24px', color: CLAIR.doux }}>
+                    <Loader2 size={18} className="animate-spin" />
                   </div>
-                ))}
+                ) : (
+                  <>
+                    {joueurs.map((a, i) => <LigneJoueur key={a.id} a={a} premier={i === 0} />)}
+                    {/* Moi, hors du top : séparateur puis ma ligne */}
+                    {moi && !moi.dansLeTop && (
+                      <>
+                        <div style={{ textAlign: 'center', fontSize: '13px', color: CLAIR.doux, borderTop: `1px solid ${CLAIR.bord}`, lineHeight: '20px' }}>⋯</div>
+                        <LigneJoueur a={{ rang: moi.rang, nom: user.prenom ?? t('jouer.moi'), initiales: (user.prenom?.[0] ?? 'M').toUpperCase(), points: moi.points, estMoi: true, id: 0 }} />
+                      </>
+                    )}
+                  </>
+                )}
                 <div style={{ padding: '14px 20px', borderTop: `1px solid ${CLAIR.bord}` }}>
-                  <button className="transition-all hover:brightness-110"
+                  <button onClick={inviter} className="transition-all hover:brightness-110"
                     style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', borderRadius: '999px', border: 'none', cursor: 'pointer', backgroundColor: theme.green, color: '#fff', fontWeight: 800, fontSize: '15px' }}>
-                    <Plus size={16} /> {t('jouer.inviter')}
+                    {lienCopie ? <><CheckCircle2 size={16} /> {t('jouer.lienCopie')}</> : <><Plus size={16} /> {t('jouer.inviter')}</>}
                   </button>
                 </div>
               </div>

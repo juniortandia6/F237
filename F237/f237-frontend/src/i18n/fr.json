@@ -412,7 +412,6 @@
     "connecter": "Se connecter",
     "moi": "Moi",
     "mesPoints": "Mes points",
-    "rangAmis": "Rang entre amis",
     "tauxReussite": "Taux de réussite",
     "salut": "Salut {{prenom}} !",
     "sousTitre": "Parie sur les matchs et grimpe au classement de tes amis.",
@@ -421,9 +420,14 @@
     "aucunAVenir": "Aucun match à venir pour le moment",
     "parisOuvriront": "Les paris ouvriront dès que les prochains matchs seront programmés.",
     "voirCalendrier": "Voir le calendrier",
-    "mesAmis": "Mes amis",
     "toi": "toi",
     "inviter": "Inviter un ami",
+    "classementJoueurs": "Classement des joueurs",
+    "monClassement": "Mon classement",
+    "nbJoueurs_one": "{{count}} joueur",
+    "nbJoueurs_other": "{{count}} joueurs",
+    "lienCopie": "Lien copié !",
+    "messageInvitation": "Rejoins-moi sur F237 : pronostique les matchs de l'Elite One et de l'Elite Two, c'est gratuit !",
     "prochaineJournee": "Prochaine journée",
     "journeeSuivante": "Journée suivante",
     "deuxJournees": "Les 2 prochaines journées",
@@ -443,7 +447,9 @@
       "titre": "Points 100 % fictifs",
       "texte": "Tes points F237 sont gratuits et servent uniquement au jeu et au classement. Ils n'ont aucune valeur en argent : ils ne s'achètent pas, ne se vendent pas et ne se retirent pas.",
       "lien": "Lire les conditions d'utilisation"
-    }
+    },
+    "mesAmis": "Mes amis",
+    "rangAmis": "Rang entre amis"
   },
   "auth": {
     "email": "Email",
@@ -562,7 +568,18 @@
     "commencer": "Commencer à parier",
     "historiqueBientot_one": "{{count}} pari placé · le détail arrive bientôt.",
     "historiqueBientot_other": "{{count}} paris placés · le détail arrive bientôt.",
-    "accesRapides": "Accès rapides"
+    "accesRapides": "Accès rapides",
+    "tonChoix": "Ton choix",
+    "miseCote": "Mise {{n}} pts · cote {{cote}}",
+    "gainPossible": "gain possible",
+    "aucunDansFiltre": "Aucun pari dans cette catégorie.",
+    "voirPlus_one": "Voir {{count}} pari de plus",
+    "voirPlus_other": "Voir {{count}} paris de plus",
+    "statuts": {
+      "EnAttente": "En attente",
+      "Gagné": "Gagné",
+      "Perdu": "Perdu"
+    }
   },
   "joueur": {
     "chargement": "Chargement du joueur…",

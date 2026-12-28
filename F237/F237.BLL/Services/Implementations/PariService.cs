@@ -32,6 +32,38 @@ namespace F237.BLL.Services.Implementations
             return await _pariRepository.GetParisParUtilisateurAsync(utilisateurId);
         }
 
+        /// <summary>
+        /// Historique d'un joueur : ses paris avec le match (équipes, logos, date, score),
+        /// du plus récent au plus ancien. Sans objets liés : rien à craindre pour le JSON.
+        /// </summary>
+        public async Task<List<HistoriquePariDto>> GetHistoriqueAsync(int utilisateurId)
+        {
+            return await _context.Paris.AsNoTracking()
+                .Where(p => p.UtilisateurId == utilisateurId)
+                .OrderByDescending(p => p.DatePari)
+                .Select(p => new HistoriquePariDto
+                {
+                    Id = p.Id,
+                    MatchId = p.MatchId,
+                    Pronostic = p.Pronostic.ToString(),
+                    Mise = p.Mise,
+                    Cote = p.Cote,
+                    CoteEstimee = p.CoteEstimee,
+                    GainPotentiel = p.GainPotentiel,
+                    Statut = p.Statut.ToString(),
+                    DatePari = p.DatePari,
+                    DateMatch = p.Match.DateMatch,
+                    StatutMatch = (int)p.Match.Statut,
+                    ScoreDomicile = p.Match.ScoreDomicile,
+                    ScoreExterieur = p.Match.ScoreExterieur,
+                    EquipeDomicile = p.Match.EquipeDomicile.Nom,
+                    LogoDomicile = p.Match.EquipeDomicile.LogoUrl,
+                    EquipeExterieur = p.Match.EquipeExterieur.Nom,
+                    LogoExterieur = p.Match.EquipeExterieur.LogoUrl,
+                })
+                .ToListAsync();
+        }
+
         public async Task<IEnumerable<Pari>> GetParisParMatchAsync(int matchId)
         {
             return await _pariRepository.GetParisParMatchAsync(matchId);
@@ -159,6 +191,28 @@ namespace F237.BLL.Services.Implementations
             "2" or "ext" or "exterieur" or "extérieur" => ResultatPariEnum.Extérieur,
             _ => null,
         };
+    }
+
+    /// <summary>Un pari de l'historique d'un joueur, avec son match.</summary>
+    public class HistoriquePariDto
+    {
+        public int Id { get; set; }
+        public int MatchId { get; set; }
+        public string Pronostic { get; set; } = string.Empty;   // Domicile / Nul / Extérieur
+        public int Mise { get; set; }
+        public decimal? Cote { get; set; }
+        public bool CoteEstimee { get; set; }
+        public int? GainPotentiel { get; set; }
+        public string Statut { get; set; } = string.Empty;      // EnAttente / Gagné / Perdu
+        public DateTime DatePari { get; set; }
+        public DateTime DateMatch { get; set; }
+        public int StatutMatch { get; set; }
+        public int? ScoreDomicile { get; set; }
+        public int? ScoreExterieur { get; set; }
+        public string EquipeDomicile { get; set; } = string.Empty;
+        public string? LogoDomicile { get; set; }
+        public string EquipeExterieur { get; set; } = string.Empty;
+        public string? LogoExterieur { get; set; }
     }
 
     /// <summary>Pari refusé (message montré tel quel au joueur).</summary>
