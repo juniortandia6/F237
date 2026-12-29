@@ -8,7 +8,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Trophy, TrendingUp, Calendar, Mail, LogOut, Coins, Target,
-  Loader2, AlertCircle, ArrowRight, Dices, CalendarDays, ListChecks, CheckCircle2, XCircle, Clock,
+  Loader2, AlertCircle, ArrowRight, Dices, CalendarDays, ListChecks, CheckCircle2, XCircle, Clock, RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authService } from '../services/authService';
@@ -72,7 +72,7 @@ function EcranCentre({ children }) {
 
 // ── Historique des paris ────────────────────────────────────────────────
 const PAR_PAGE = 10;
-const FILTRES = ['tout', 'EnAttente', 'Gagné', 'Perdu'];
+const FILTRES = ['tout', 'EnAttente', 'Gagné', 'Perdu', 'Remboursé'];
 
 function LogoMini({ url, nom, taille = 26 }) {
   return url
@@ -87,6 +87,8 @@ const STATUT = {
   EnAttente: { icone: Clock, fond: '#fff4cc', texte: '#7a5b00', trait: '#f2c200' },
   Gagné: { icone: CheckCircle2, fond: '#e3f4ea', texte: '#14532f', trait: '#1f9d55' },
   Perdu: { icone: XCircle, fond: '#fde8e8', texte: '#9b1c1c', trait: '#e1252b' },
+  // Match annulé ou reporté trop longtemps : mise rendue
+  Remboursé: { icone: RotateCcw, fond: '#eceff1', texte: '#4b5563', trait: '#9ca3af' },
 };
 
 const PETIT_TITRE = { fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', textTransform: 'uppercase', color: CLAIR.doux };
@@ -121,6 +123,7 @@ function LignePari({ p }) {
 
   const points = p.statut === 'Gagné' ? { texte: `+${(p.gainPotentiel ?? 0).toLocaleString(locale())}`, couleur: s.texte, note: t('profil.gagnes') }
     : p.statut === 'Perdu' ? { texte: `−${p.mise.toLocaleString(locale())}`, couleur: s.texte, note: t('profil.perdus') }
+    : p.statut === 'Remboursé' ? { texte: `+${p.mise.toLocaleString(locale())}`, couleur: s.texte, note: t('profil.rembourses') }
     : { texte: (p.gainPotentiel ?? 0).toLocaleString(locale()), couleur: CLAIR.texte, note: t('profil.gainPossible') };
 
   return (
@@ -197,6 +200,8 @@ function HistoriqueParis({ paris }) {
         {FILTRES.map(f => {
           const actif = filtre === f;
           const n = f === 'tout' ? paris.length : paris.filter(p => p.statut === f).length;
+          // « Remboursé » n'apparaît que s'il y a des paris remboursés
+          if (f === 'Remboursé' && n === 0 && !actif) return null;
           return (
             <button key={f} onClick={() => { setFiltre(f); setNb(PAR_PAGE); }}
               style={{

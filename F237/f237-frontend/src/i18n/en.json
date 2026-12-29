@@ -578,10 +578,12 @@
     "statuts": {
       "EnAttente": "Pending",
       "Gagné": "Won",
-      "Perdu": "Lost"
+      "Perdu": "Lost",
+      "Remboursé": "Refunded"
     },
     "gagnes": "points won",
-    "perdus": "stake lost"
+    "perdus": "stake lost",
+    "rembourses": "stake refunded"
   },
   "joueur": {
     "chargement": "Loading player…",

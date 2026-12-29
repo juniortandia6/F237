@@ -578,10 +578,12 @@
     "statuts": {
       "EnAttente": "En attente",
       "Gagné": "Gagné",
-      "Perdu": "Perdu"
+      "Perdu": "Perdu",
+      "Remboursé": "Remboursé"
     },
     "gagnes": "points gagnés",
-    "perdus": "mise perdue"
+    "perdus": "mise perdue",
+    "rembourses": "mise remboursée"
   },
   "joueur": {
     "chargement": "Chargement du joueur…",

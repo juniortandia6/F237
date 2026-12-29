@@ -11,7 +11,8 @@ namespace F237.BLL.Services.Implementations
     /// Paris en points FICTIFS (aucune valeur en argent).
     ///  - Placer un pari : la cote est relue dans la base (jamais celle envoyée par le navigateur),
     ///    puis figée dans le pari ; la mise est retirée du solde tout de suite.
-    ///  - Régler les paris : quand le match est terminé, pari gagné = Mise × Cote crédités au solde.
+    ///  - Régler les paris : match terminé -> gagné (Mise × Cote crédités) ou perdu ;
+    ///    match annulé, ou reporté depuis plus de 3 jours -> remboursé (mise rendue).
     /// </summary>
     public class PariService : IPariService
     {
@@ -128,26 +129,36 @@ namespace F237.BLL.Services.Implementations
             return pari;
         }
 
-        /// <summary>Règle les paris d'un match terminé (gagné : gain crédité ; perdu : rien).</summary>
+        /// <summary>Règle les paris d'un match (terminé, annulé ou reporté depuis plus de 3 jours).</summary>
         public async Task TraiterParisApresMatchAsync(int matchId)
         {
             await ReglerAsync(_context.Paris.Where(p => p.MatchId == matchId));
         }
 
-        /// <summary>Règle les paris en attente de TOUS les matchs terminés. Renvoie le nombre de paris réglés.</summary>
+        /// <summary>Règle les paris en attente de TOUS les matchs (terminés, annulés, reportés). Renvoie le nombre de paris réglés.</summary>
         public async Task<int> TraiterParisTerminesAsync()
         {
             return await ReglerAsync(_context.Paris);
         }
 
-        // Ne touche qu'aux paris encore "en attente" : relancer ne crédite jamais deux fois.
+        // Match reporté sans nouvelle date : on rembourse s'il n'est toujours pas joué
+        // ce nombre de jours après sa date prévue (comme les bookmakers).
+        private const int JOURS_AVANT_REMBOURSEMENT = 3;
+
+        // Règle les paris encore "en attente" dont le match est fini, annulé, ou reporté depuis trop longtemps :
+        //  - match terminé : gagné (gain = mise × cote crédité) ou perdu ;
+        //  - match annulé, ou reporté depuis plus de 3 jours : remboursé (mise rendue).
+        // Ne touche qu'aux paris "en attente" : relancer ne crédite jamais deux fois.
         private async Task<int> ReglerAsync(IQueryable<Pari> source)
         {
+            var limiteReport = DateTime.UtcNow.AddDays(-JOURS_AVANT_REMBOURSEMENT);
             var paris = await source
                 .Include(p => p.Match)
                 .Where(p => p.Statut == StatutPariEnum.EnAttente
-                    && p.Match.Statut == StatutMatchEnum.Terminé
-                    && p.Match.ScoreDomicile != null && p.Match.ScoreExterieur != null)
+                    && ((p.Match.Statut == StatutMatchEnum.Terminé
+                            && p.Match.ScoreDomicile != null && p.Match.ScoreExterieur != null)
+                        || p.Match.Statut == StatutMatchEnum.Annulé
+                        || (p.Match.Statut == StatutMatchEnum.Reporté && p.Match.DateMatch < limiteReport)))
                 .ToListAsync();
             if (paris.Count == 0) return 0;
 
@@ -155,23 +166,36 @@ namespace F237.BLL.Services.Implementations
             foreach (var pari in paris)
             {
                 var m = pari.Match;
-                var resultat = m.ScoreDomicile > m.ScoreExterieur ? ResultatPariEnum.Domicile
-                    : m.ScoreExterieur > m.ScoreDomicile ? ResultatPariEnum.Extérieur
-                    : ResultatPariEnum.Nul;
+                int credit;
 
-                if (pari.Pronostic == resultat)
+                if (m.Statut != StatutMatchEnum.Terminé)
                 {
-                    pari.Statut = StatutPariEnum.Gagné;
-                    // Anciens paris sans cote figée : on garde l'ancienne règle (mise × 2)
-                    var gain = pari.GainPotentiel ?? pari.Mise * 2;
-                    await _context.Utilisateurs
-                        .Where(u => u.Id == pari.UtilisateurId)
-                        .ExecuteUpdateAsync(s => s.SetProperty(u => u.SoldePoints, u => u.SoldePoints + gain));
+                    // Match annulé ou reporté trop longtemps : la mise est rendue
+                    pari.Statut = StatutPariEnum.Remboursé;
+                    credit = pari.Mise;
                 }
                 else
                 {
-                    pari.Statut = StatutPariEnum.Perdu;
+                    var resultat = m.ScoreDomicile > m.ScoreExterieur ? ResultatPariEnum.Domicile
+                        : m.ScoreExterieur > m.ScoreDomicile ? ResultatPariEnum.Extérieur
+                        : ResultatPariEnum.Nul;
+                    if (pari.Pronostic == resultat)
+                    {
+                        pari.Statut = StatutPariEnum.Gagné;
+                        // Anciens paris sans cote figée : on garde l'ancienne règle (mise × 2)
+                        credit = pari.GainPotentiel ?? pari.Mise * 2;
+                    }
+                    else
+                    {
+                        pari.Statut = StatutPariEnum.Perdu;
+                        credit = 0;
+                    }
                 }
+
+                if (credit > 0)
+                    await _context.Utilisateurs
+                        .Where(u => u.Id == pari.UtilisateurId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(u => u.SoldePoints, u => u.SoldePoints + credit));
             }
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
